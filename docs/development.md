@@ -110,3 +110,7 @@ Once a release is live, users see the update banner the next time their app chec
 ## Changing the equipment list
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md). Every weight or rating change goes through a pull request and is reviewed by a second person, and `spec_version` must move forward.
+
+## Review personas
+
+`.claude/agents/` holds a panel of Claude Code review agents: sound techs from beginner to pro, riggers, a structural engineer, a mathematician, code reviewers and product people. Each reviews the app from one point of view and changes nothing. See [personas.md](personas.md) for who they are and which to use for each kind of change.
