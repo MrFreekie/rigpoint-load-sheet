@@ -14,13 +14,15 @@ export function LibraryViewer() {
     [query, tbcOnly],
   );
   const tbcCount = library.items.filter((i) => i.kg === null).length;
+  const unsourcedCount = library.items.filter((i) => !i.source?.trim()).length;
 
   return (
     <section className="card library" aria-labelledby="library-heading">
       <h2 id="library-heading">Spec library</h2>
       <p className="section-hint">
-        Spec {library.spec_version} · {library.items.length} items · {tbcCount} with no recorded weight (TBC). Read
-        only – library changes are made by pull request so a second person reviews every weight or rating.
+        Spec {library.spec_version} · {library.items.length} items · {tbcCount} with no recorded weight (TBC) ·{' '}
+        {unsourcedCount} with no source recorded yet. Read only. Check every figure against the manufacturer&apos;s
+        data and the certificate for the equipment you are using.
       </p>
       <div className="library-tools">
         <div className="field">

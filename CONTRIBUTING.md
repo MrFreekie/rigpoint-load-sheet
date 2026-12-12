@@ -4,6 +4,8 @@
 
 Every weight or rating in `data/spec-library.json` ends up on a Load Sheet that someone uses to decide whether a rig is within limits. So library changes always go through a pull request, and **a second person reviews every weight or SWL change** before it is merged.
 
+Most of the figures already in the list were added before this rule and have no `source` or `verified` date yet. Filling them in, rated items first, is one of the most useful contributions you can make. Until an item has a source, the app and the user guide say its figure is unverified.
+
 1. Make a branch and edit `data/spec-library.json`.
 2. Set `spec_version` to today's date (`yyyy-mm-dd`). If the library has already changed today, add a change number: `2026-10-21.2`, then `.3` for a third change the same day, and so on. CI fails if the library changes without `spec_version` moving forward.
 3. Give a source for every figure. Record where each new or changed figure came from:
