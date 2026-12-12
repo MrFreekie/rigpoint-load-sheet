@@ -5,6 +5,9 @@ import type { PointStatus, WarningCode } from './types';
 export const DATA_CHECK_OK = 'OK – all line data resolved';
 export const DATA_CHECK_MISSING =
   '⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? flags.';
+/** Data check used by the app (calculateSheet), which also flags QTY? and NO WEIGHT rows. */
+export const DATA_CHECK_MISSING_SHEET =
+  '⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? / QTY? / NO WEIGHT flags.';
 
 export const POINT_MESSAGES: Record<PointStatus, string> = {
   for_approval: 'No stated capacity – design load to be submitted for approval.',
