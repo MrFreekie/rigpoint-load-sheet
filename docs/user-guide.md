@@ -360,7 +360,9 @@ The app is laid out to work on small phone screens. The buttons are large enough
 
 ## Equipment that is not in the list
 
-You cannot add your own one-off items in the app. Every weight and rating comes from the equipment list (shown in the app as the Spec library), so that each figure has been checked by a second person. Press **Library** to see the full list, with weights, ratings, and notes on where each figure came from. Items with no recorded weight are highlighted as TBC.
+You cannot add your own one-off items in the app. Every weight and rating comes from the equipment list (shown in the app as the Spec library), so that everyone uses the same figures. Press **Library** to see the full list, with weights, ratings and any notes on where a figure came from. Items with no recorded weight are highlighted as TBC.
+
+Most figures in the list do not yet say where they came from, and have not been checked against a data sheet or certificate by a second person. Treat them as a starting point: check each one against the manufacturer's data and the certificate for the equipment you are actually using, as the small print on every sheet says.
 
 If something you need is missing, or a figure looks wrong, tell the person who looks after the app. Send them the manufacturer's data sheet or certificate, or your own measurement. Once it has been checked and added, everyone gets it with the next update.
 

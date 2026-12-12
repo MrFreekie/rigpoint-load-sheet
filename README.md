@@ -56,7 +56,7 @@ Each show is saved as a file such as `The Ballroom - Main Hang Left.loadsheet.js
 
 ## Missing equipment
 
-Every weight and rating comes from the built-in equipment list, which you can browse with **Library**. If something is missing or a figure looks wrong, send the manufacturer's data sheet or certificate to whoever looks after the app. Each change is checked by a second person before it goes in; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Every weight and rating comes from the built-in equipment list, which you can browse with **Library**. If something is missing or a figure looks wrong, send the manufacturer's data sheet or certificate to whoever looks after the app. Most figures do not yet record where they came from, so check them against the manufacturer's data and the certificates for your own equipment. New and changed figures should come with a source and be checked by a second person; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## For developers
 
