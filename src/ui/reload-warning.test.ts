@@ -6,7 +6,7 @@ describe('reload warning', () => {
     const active = reloadWarning(true);
     expect(active).toMatch(/kept by autosave/);
     expect(active).toMatch(/should be offered back/);
-    expect(active).toMatch(/apart from the last few seconds/);
+    expect(active).not.toMatch(/apart from/);
 
     // Failed or unavailable: no promise.
     const inactive = reloadWarning(false);

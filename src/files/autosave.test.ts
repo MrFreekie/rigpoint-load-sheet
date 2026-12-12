@@ -4,6 +4,7 @@ import { ShowFileSchema } from '../schema/show-file';
 import {
   clearAutosave,
   collectOffers,
+  liveKey,
   MAX_OFFERS,
   memoryStore,
   readAutosave,
@@ -39,6 +40,7 @@ function slowStore(store: KeyValueStore): KeyValueStore {
     get: async (k) => (await wait(), store.get(k)),
     set: async (k, v) => (await wait(), store.set(k, v)),
     del: async (k) => (await wait(), store.del(k)),
+    keys: async () => (await wait(), store.keys()),
   };
 }
 
@@ -165,5 +167,56 @@ describe('offers: the cap', () => {
     const store = memoryStore();
     await writeAutosave(store, record(1));
     expect((await collectOffers(store)).removed).toBe(0);
+  });
+});
+
+describe('each window has its own live autosave', () => {
+  const openNone = async () => new Set<string>();
+  const open = (...ids: string[]) => async () => new Set(ids);
+
+  it('two windows never overwrite or clear each other', async () => {
+    const store = memoryStore();
+    await writeAutosave(store, record(1, 'Show X'), liveKey('a'));
+    await writeAutosave(store, record(2, 'Show Y'), liveKey('b'));
+    expect((await readAutosave(store, liveKey('a')))?.show.job.name).toBe('Show X');
+    await clearAutosave(store, liveKey('b')); // window B saved its show
+    expect((await readAutosave(store, liveKey('a')))?.show.job.name).toBe('Show X');
+  });
+
+  it('a new window does not take the live autosave of a window that is still open', async () => {
+    const store = memoryStore();
+    await writeAutosave(store, record(1, 'Open elsewhere'), liveKey('a'));
+    const { offers } = await collectOffers(store, { ownKey: liveKey('c'), openWindows: open('a', 'c') });
+    expect(offers).toEqual([]);
+    expect(await readAutosave(store, liveKey('a'))).not.toBeNull();
+  });
+
+  it('collects what closed windows and the old single key left behind, and nothing of its own', async () => {
+    const store = memoryStore();
+    await writeAutosave(store, record(1, 'Closed A'), liveKey('a'));
+    await writeAutosave(store, record(2, 'Closed B'), liveKey('b'));
+    await writeAutosave(store, record(3, 'Old version'));
+    await writeAutosave(store, record(4, 'Mine'), liveKey('c'));
+    const { offers } = await collectOffers(store, { ownKey: liveKey('c'), openWindows: openNone });
+    expect(names(offers)).toEqual(['Old version', 'Closed B', 'Closed A']);
+    expect(await readAutosave(store, liveKey('a'))).toBeNull();
+    expect(await readAutosave(store)).toBeNull();
+    expect((await readAutosave(store, liveKey('c')))?.show.job.name).toBe('Mine');
+    expect(store.data.has('offered-shows')).toBe(true);
+  });
+
+  it('collects every window it cannot prove is open when the browser has no Web Locks', async () => {
+    const store = memoryStore();
+    await writeAutosave(store, record(1, 'Somewhere'), liveKey('a'));
+    const { offers } = await collectOffers(store, { ownKey: liveKey('c'), openWindows: async () => null });
+    expect(names(offers)).toEqual(['Somewhere']);
+  });
+
+  it('ignores other keys in the same store, such as recent files', async () => {
+    const store = memoryStore();
+    await store.set('recent-files', [{ name: 'x' }]);
+    const { offers } = await collectOffers(store, { ownKey: liveKey('c'), openWindows: openNone });
+    expect(offers).toEqual([]);
+    expect(store.data.has('recent-files')).toBe(true);
   });
 });

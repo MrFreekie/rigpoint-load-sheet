@@ -1,7 +1,9 @@
 // Autosave (layer 3): a safety net in this browser only. The saved file is the record.
-// One record holds the current show while it has unsaved changes; it is removed once saved.
+// Each open window (tab) keeps one record of its show while it has unsaved changes, under a key
+// of its own, and removes it once saved. Two windows never share a record, so one cannot
+// overwrite or clear another's.
 
-import { createStore, del, get, set, type UseStore } from 'idb-keyval';
+import { createStore, del, get, keys, set, type UseStore } from 'idb-keyval';
 import { ShowFileSchema, type ShowFile } from '../schema/show-file';
 
 export interface AutosaveRecord {
@@ -29,9 +31,54 @@ export interface KeyValueStore {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
   del(key: string): Promise<void>;
+  keys(): Promise<string[]>;
 }
 
-const KEY = 'current-show';
+/** The single live key used before each window had its own. Still collected at start. */
+const LEGACY_KEY = 'current-show';
+const LIVE_PREFIX = 'current-show:';
+const TAB_LOCK_PREFIX = 'rigpoint-load-sheet-window:';
+
+/** The live autosave key of one window. */
+export function liveKey(windowId: string): string {
+  return `${LIVE_PREFIX}${windowId}`;
+}
+
+function windowIdOf(key: string): string | null {
+  return key.startsWith(LIVE_PREFIX) ? key.slice(LIVE_PREFIX.length) : null;
+}
+
+function lockManager(): LockManager | undefined {
+  return (globalThis as { navigator?: { locks?: LockManager } }).navigator?.locks;
+}
+
+/**
+ * Hold a Web Lock named after this window for as long as the page is open, so other windows can
+ * tell that its live autosave belongs to a window that is still open. Resolves once the lock is
+ * held (at once where the browser has no Web Locks).
+ */
+export function holdWindowLock(windowId: string): Promise<void> {
+  const locks = lockManager();
+  if (!locks) return Promise.resolve();
+  return new Promise((resolve) => {
+    locks
+      .request(`${TAB_LOCK_PREFIX}${windowId}`, () => {
+        resolve();
+        return new Promise<void>(() => undefined); // released when the page goes away
+      })
+      .catch(() => resolve());
+  });
+}
+
+/** Ids of the windows open now, or null where the browser cannot say (no Web Locks). */
+export async function openWindowIds(): Promise<Set<string> | null> {
+  const locks = lockManager();
+  if (!locks?.query) return null;
+  const { held = [] } = await locks.query();
+  return new Set(
+    held.flatMap((l) => (l.name?.startsWith(TAB_LOCK_PREFIX) ? [l.name.slice(TAB_LOCK_PREFIX.length)] : [])),
+  );
+}
 
 export function indexedDbStore(): KeyValueStore {
   let store: UseStore | null = null;
@@ -40,6 +87,7 @@ export function indexedDbStore(): KeyValueStore {
     get: (k) => get(k, s()),
     set: (k, v) => set(k, v, s()),
     del: (k) => del(k, s()),
+    keys: async () => (await keys(s())).map(String),
   };
 }
 
@@ -50,6 +98,7 @@ export function memoryStore(): KeyValueStore & { data: Map<string, unknown> } {
     get: async (k) => structuredClone(data.get(k)),
     set: async (k, v) => void data.set(k, structuredClone(v)),
     del: async (k) => void data.delete(k),
+    keys: async () => [...data.keys()],
   };
 }
 
@@ -71,21 +120,26 @@ function validRecord(value: unknown): AutosaveRecord | null {
   return valid && show.success ? { ...(raw as AutosaveRecord), show: show.data } : null;
 }
 
-/** Read the autosave, treating it as untrusted. An unreadable record is removed. */
-export async function readAutosave(store: KeyValueStore): Promise<AutosaveRecord | null> {
-  const raw = await store.get(KEY);
+/** Read a live autosave, treating it as untrusted. An unreadable record is removed. */
+export async function readAutosave(store: KeyValueStore, key: string = LEGACY_KEY): Promise<AutosaveRecord | null> {
+  const raw = await store.get(key);
   if (raw === undefined || raw === null) return null;
   const record = validRecord(raw);
-  if (!record) await store.del(KEY);
+  if (!record) await store.del(key);
   return record;
 }
 
-export async function writeAutosave(store: KeyValueStore, record: Omit<AutosaveRecord, 'version'>): Promise<void> {
-  await store.set(KEY, { version: 1, ...record });
+/** Write this window's live autosave (`key` from liveKey). */
+export async function writeAutosave(
+  store: KeyValueStore,
+  record: Omit<AutosaveRecord, 'version'>,
+  key: string = LEGACY_KEY,
+): Promise<void> {
+  await store.set(key, { version: 1, ...record });
 }
 
-export async function clearAutosave(store: KeyValueStore): Promise<void> {
-  await store.del(KEY);
+export async function clearAutosave(store: KeyValueStore, key: string = LEGACY_KEY): Promise<void> {
+  await store.del(key);
 }
 
 // ---- Offers: records from an earlier session that the user has not yet answered.
@@ -171,20 +225,40 @@ export function removeOffer(store: KeyValueStore, writtenAt: number): Promise<Of
   return updateOffers(store, (stored) => stored.filter((o) => o.writtenAt !== writtenAt));
 }
 
+export interface CollectOptions {
+  /** This window's own live key, never collected. */
+  ownKey?: string;
+  /** Ids of windows still open; their live autosaves are left alone. Defaults to openWindowIds. */
+  openWindows?: () => Promise<Set<string> | null>;
+}
+
 /**
- * Once at start: the offers to show. The live autosave (which an older version of the app also
- * used for its single offer) is added to the stored offers, saved under the offers key first and
- * only then removed from the live key, so a crash in between loses nothing and, being the same
- * record (same writtenAt), is not offered twice.
+ * Once at start: the offers to show. Live autosaves left by windows that are no longer open (and
+ * the single live record an older version of the app used) are added to the stored offers, saved
+ * under the offers key first and only then removed from their live keys, so a crash in between
+ * loses nothing and, being the same record (same writtenAt), is not offered twice. A window that
+ * is still open keeps its live autosave: its show is on screen there, not abandoned.
  */
-export function collectOffers(store: KeyValueStore): Promise<OfferList> {
+export function collectOffers(store: KeyValueStore, options: CollectOptions = {}): Promise<OfferList> {
+  const { ownKey, openWindows = openWindowIds } = options;
   return exclusive(store, async () => {
     const stored = await readOffers(store);
-    const live = await readAutosave(store);
-    if (!live) return tidy(stored);
-    const result = tidy([live, ...stored]);
+    const open = await openWindows();
+    const leftBehind = (await store.keys()).filter((k) => {
+      if (k === ownKey) return false;
+      if (k === LEGACY_KEY) return true;
+      const id = windowIdOf(k);
+      return id !== null && !(open?.has(id) ?? false);
+    });
+    const live: AutosaveRecord[] = [];
+    for (const k of leftBehind) {
+      const record = await readAutosave(store, k);
+      if (record) live.push(record);
+    }
+    if (live.length === 0) return tidy(stored);
+    const result = tidy([...live, ...stored]);
     await storeOffers(store, result.offers);
-    await clearAutosave(store);
+    for (const k of leftBehind) await store.del(k);
     return result;
   });
 }

@@ -2,7 +2,17 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { calculateSheet } from '../engine/calculate';
 import { ZONES } from '../engine/types';
-import { clearAutosave, collectOffers, indexedDbStore, removeOffer, removedOffersMessage, writeAutosave, type AutosaveRecord } from '../files/autosave';
+import {
+  clearAutosave,
+  collectOffers,
+  holdWindowLock,
+  indexedDbStore,
+  liveKey,
+  removeOffer,
+  removedOffersMessage,
+  writeAutosave,
+  type AutosaveRecord,
+} from '../files/autosave';
 import { compareWithLibrary, type Comparison } from '../files/compare';
 import { downloadText, readFileText } from '../files/download';
 import { ensurePermission, fsAccessSupported, pickSaveLocation, pickShowToOpen, writeToHandle } from '../files/fs-access';
@@ -27,6 +37,7 @@ import { HangPanel, JobPanel } from './Panels';
 import { SummaryPanel } from './SummaryPanel';
 import { ThemeButton } from './ThemeButton';
 import { TrafficLight } from './TrafficLight';
+import { unloadGuard } from './reload-warning';
 import { UpdatePrompt } from './UpdatePrompt';
 import { ZoneCard } from './ZoneCard';
 
@@ -52,6 +63,13 @@ interface FileError {
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
+/** A random id for this window, so its autosave has a key of its own. */
+function newWindowId(): string {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function App() {
   const [doc, dispatch] = useReducer(docReducer, library.spec_version, newDoc);
   const [view, setView] = useState<View>('editor');
@@ -69,6 +87,10 @@ export function App() {
   const [removedOffers, setRemovedOffers] = useState(0);
   const [autosaveReady, setAutosaveReady] = useState(false);
   const [autosaveFailed, setAutosaveFailed] = useState(false);
+  // This window's own live autosave: another window of the app never touches it.
+  const [windowId] = useState(newWindowId);
+  const ownKey = liveKey(windowId);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // Changes for each show that is opened or started, so boxes drop what was typed in them.
   const [showId, setShowId] = useState(0);
@@ -101,14 +123,20 @@ export function App() {
   // What an earlier session left behind is moved to the offers, which wait under their own key,
   // so the live autosave protects the current show from the start whether or not they are answered.
   useEffect(() => {
-    collectOffers(store)
+    // Ask the browser not to clear the app's storage when space runs low. Best effort: some
+    // browsers decide for themselves, and Safari may still clear it for a site not used for weeks.
+    void navigator.storage?.persist?.().catch(() => undefined);
+    // Hold this window's lock before collecting, so no other window takes this one's live
+    // autosave for an abandoned one.
+    holdWindowLock(windowId)
+      .then(() => collectOffers(store, { ownKey }))
       .then((list) => {
         setOffers(list.offers);
         setRemovedOffers(list.removed);
       })
       .catch(() => setAutosaveFailed(true))
       .finally(() => setAutosaveReady(true));
-  }, []);
+  }, [windowId, ownKey]); // both fixed for the life of the window
 
   const autosaveRecord = (savedByDownload = false): Omit<AutosaveRecord, 'version'> => ({
     writtenAt: Date.now(),
@@ -127,34 +155,68 @@ export function App() {
    */
   const resetAutosave = () => {
     retainAutosave.current = false;
-    clearAutosave(store).catch(() => setAutosaveFailed(true));
+    clearAutosave(store, ownKey).catch(() => setAutosaveFailed(true));
   };
 
   useEffect(() => {
     if (!autosaveReady) return;
     const timer = setTimeout(() => {
+      autosaveTimer.current = null;
       // Promise.resolve().then: a show that fails validation is reported as a
       // failed autosave instead of throwing out of the timer.
       let write: Promise<void>;
       if (dirty && !doc.locked) {
         retainAutosave.current = false; // new changes: this copy replaces the kept one
-        write = Promise.resolve().then(() => writeAutosave(store, autosaveRecord()));
+        write = Promise.resolve().then(() => writeAutosave(store, autosaveRecord(), ownKey));
       } else {
         // A download is not confirmed, so its autosave copy stays until the next clean point.
-        write = retainAutosave.current ? Promise.resolve() : clearAutosave(store);
+        write = retainAutosave.current ? Promise.resolve() : clearAutosave(store, ownKey);
       }
       write.then(() => setAutosaveFailed(false)).catch(() => setAutosaveFailed(true));
     }, AUTOSAVE_DELAY_MS);
+    autosaveTimer.current = timer;
     return () => clearTimeout(timer);
     // autosaveRecord reads doc and handle, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, dirty, autosaveReady, handle]);
+
+  const cancelPendingAutosave = () => {
+    if (autosaveTimer.current !== null) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = null;
+  };
+
+  /**
+   * Write the live autosave now instead of after the usual pause: when the page is hidden (a
+   * phone may freeze or close it without warning) and before reloading to update.
+   */
+  const flushAutosave = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    flushAutosave.current = async () => {
+      if (!autosaveReady || !dirty || doc.locked) return;
+      cancelPendingAutosave();
+      retainAutosave.current = false;
+      await writeAutosave(store, autosaveRecord(), ownKey);
+    };
+  });
+  useEffect(() => {
+    const flush = () => void flushAutosave.current().catch(() => setAutosaveFailed(true));
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
 
   // ---- Warn before leaving with unsaved changes.
   useEffect(() => {
     document.title = `${dirty ? '• ' : ''}${showTitle(show)} – RigPoint Load Sheet`;
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
+      if (unloadGuard.skip) return; // already confirmed in the app's own reload question
       e.preventDefault();
       e.returnValue = '';
     };
@@ -412,7 +474,9 @@ export function App() {
         let copyKept = false;
         if (dirty && autosaveReady) {
           try {
-            await writeAutosave(store, autosaveRecord(true));
+            // A pending autosave of the same changes would rewrite this copy without the download note.
+            cancelPendingAutosave();
+            await writeAutosave(store, autosaveRecord(true), ownKey);
             retainAutosave.current = true;
             copyKept = true;
             setAutosaveFailed(false);
@@ -507,7 +571,7 @@ export function App() {
     setNotice('Unsaved changes restored. Save the show to keep them in a file.');
     // The restored show becomes the live autosave straight away (replacing the one for the show it
     // replaced), and only then does its offer go, so it is never held in memory alone.
-    writeAutosave(store, { ...r, savedByDownload: false })
+    writeAutosave(store, { ...r, savedByDownload: false }, ownKey)
       .then(() => answerOffer(r))
       .catch(() => setAutosaveFailed(true));
   };
@@ -597,7 +661,11 @@ export function App() {
         </p>
       </header>
 
-      <UpdatePrompt dirty={dirty} autosaveActive={autosaveReady && !autosaveFailed && !doc.locked} />
+      <UpdatePrompt
+        dirty={dirty}
+        autosaveActive={autosaveReady && !autosaveFailed && !doc.locked}
+        flushAutosave={() => flushAutosave.current()}
+      />
 
       {restoreOffer ? (
         <section className="banner banner-restore" aria-labelledby="restore-heading">
