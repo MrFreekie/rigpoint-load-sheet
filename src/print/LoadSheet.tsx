@@ -5,8 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NO_RATED_ITEM_IN_ZONE } from '../engine/messages';
 import { ZONE_NAMES, ZONES, type HangResult, type Light, type RowResult, type ZoneKey } from '../engine/types';
 import type { EditorHang, EditorShow } from '../ui/editor';
-import { formatDate, formatKg, formatPct, formatSwl, LIGHT_WORDS } from '../ui/format';
-import { tieSuffix } from '../engine/messages';
+import { formatDate, formatKg, formatPct, formatSpecKg, formatSwl, LIGHT_WORDS } from '../ui/format';
+import { POINT_MESSAGES, tieSuffix } from '../engine/messages';
 import { SMALL_PRINT } from './small-print';
 import './print.css';
 
@@ -31,6 +31,8 @@ const HOIST_STATEMENT = {
   body_up: 'Body up – hoist checked against the hook load; its own weight, chain and cables hang on the top rigging.',
 };
 const POINT_FOR_APPROVAL = 'Design load submitted for approval by the venue / structural engineer.';
+const POINT_NOT_PRINTED = 'A capacity has been stated but is not printed on this sheet.';
+const POINT_PRINTED_BECAUSE_EXCEEDED = '(printed because the design load exceeds it)';
 
 /** Printable area of A4 portrait with 10 mm margins. */
 const PAGE_W_MM = 190;
@@ -64,14 +66,20 @@ interface Props {
   /** e.g. "(+5%)" */
   contingencyLabel: string;
   footer: string;
+  /** Marked Approved while the approval checks fail: the status prints as not valid. */
+  approvalInvalid?: boolean;
   /** Called when the content no longer fits one page even at the smallest scale. */
   onOverflow?: (overflow: boolean) => void;
 }
 
-export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, onOverflow }: Props) {
+export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, approvalInvalid = false, onOverflow }: Props) {
   const job = show.job;
   const pc = hang.point_capacity;
-  const printCapacity = pc.print && pc.kg !== null && pc.kg > 0 && r.point_used !== null;
+  const hasCapacity = pc.kg !== null && pc.kg > 0 && r.point_used !== null;
+  // An exceeded capacity is always printed, whatever "Print stated capacity" says and
+  // whether or not a source is given: the sheet must never hide it.
+  const pointExceeded = hasCapacity && (r.point_used as number) > 1;
+  const printCapacity = hasCapacity && (pc.print || pointExceeded);
 
   // Fit to one page, like the workbook's "fit to 1 page" print setting.
   const content = useRef<HTMLDivElement>(null);
@@ -130,7 +138,9 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, onO
               <th>Job:</th>
               <td>{job.name}</td>
               <th>Status:</th>
-              <td>{STATUS_WORDS[job.status]}</td>
+              <td className={approvalInvalid ? 'ls-red' : undefined}>
+                {approvalInvalid ? 'Approved – NOT VALID, checks not clear' : STATUS_WORDS[job.status]}
+              </td>
             </tr>
             <tr>
               <th>Venue:</th>
@@ -162,6 +172,14 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, onO
               <th>Sheet Date:</th>
               <td className="ls-write-in">{formatDate(job.sheet_date)}</td>
             </tr>
+            {job.approved_by?.trim() || job.status === 'approved' || job.status === 'superseded' ? (
+              <tr>
+                <th>Approved by:</th>
+                <td>{job.approved_by ?? ''}</td>
+                <th>Approval date:</th>
+                <td>{formatDate(job.approved_on ?? null)}</td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
 
@@ -262,13 +280,24 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, onO
           </table>
           <p className="ls-line">
             <strong>Point capacity:</strong>{' '}
-            {printCapacity
-              ? `Stated ${formatSwl(pc.kg as number)} – ${formatPct(r.point_used as number)} used.  Source: ${
-                  pc.source.trim() ? pc.source : 'NOT STATED'
-                }${pc.conditions.trim() ? `  Conditions: ${pc.conditions}` : ''}`
-              : POINT_FOR_APPROVAL}
+            {printCapacity ? (
+              <>
+                Stated {formatSpecKg(pc.kg as number, 'each')} – used{' '}
+                <Light used={r.point_used as number} light={r.point_light} />.{'  '}
+                Source: {pc.source.trim() ? pc.source : 'NOT STATED'}
+                {pc.conditions.trim() ? `  Conditions: ${pc.conditions}` : ''}
+                {!pc.print ? ` ${POINT_PRINTED_BECAUSE_EXCEEDED}` : ''}
+              </>
+            ) : hasCapacity ? (
+              POINT_NOT_PRINTED
+            ) : (
+              POINT_FOR_APPROVAL
+            )}
           </p>
-          {printCapacity && r.point_status === 'exceeded' ? <p className="ls-line ls-red">{r.point_message}</p> : null}
+          {pointExceeded ? <p className="ls-line ls-red">{POINT_MESSAGES.exceeded}</p> : null}
+          {printCapacity && r.point_status === 'no_source' ? (
+            <p className="ls-line ls-red">{POINT_MESSAGES.no_source}</p>
+          ) : null}
         </section>
 
         <section className="ls-capacity">

@@ -6,6 +6,7 @@ import type { HoistOrientation } from '../engine/types';
 import { JOB_STATUSES, type JobStatus } from '../schema/show-file';
 import type { EditorAction, EditorHang, EditorShow } from './editor';
 import { ChoiceField, DateField, NumberField, SelectField, TextField } from './fields';
+import { todayIso } from './approval';
 import { contingencyToPercent } from './format';
 
 const STATUS_LABELS: Record<JobStatus, string> = {
@@ -15,9 +16,23 @@ const STATUS_LABELS: Record<JobStatus, string> = {
   superseded: 'Superseded',
 };
 
-export function JobPanel({ job, dispatch }: { job: EditorShow['job']; dispatch: Dispatch<EditorAction> }) {
+export function JobPanel({
+  job,
+  approvalBlockers,
+  dispatch,
+}: {
+  job: EditorShow['job'];
+  /** Why the show cannot be Approved; empty when it can. */
+  approvalBlockers: readonly string[];
+  dispatch: Dispatch<EditorAction>;
+}) {
   const set = <F extends keyof EditorShow['job']>(field: F, value: EditorShow['job'][F]) =>
     dispatch({ type: 'job', field, value });
+  const canApprove = approvalBlockers.length === 0;
+  const setStatus = (status: JobStatus) => {
+    set('status', status);
+    if (status === 'approved' && !job.approved_on) set('approved_on', todayIso());
+  };
   return (
     <section className="card panel" aria-labelledby="job-heading">
       <h2 id="job-heading">Job</h2>
@@ -29,8 +44,12 @@ export function JobPanel({ job, dispatch }: { job: EditorShow['job']; dispatch: 
         <SelectField
           label="Status"
           value={job.status}
-          options={JOB_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
-          onChange={(v) => set('status', v)}
+          options={JOB_STATUSES.map((s) => ({
+            value: s,
+            label: s === 'approved' && !canApprove && job.status !== 'approved' ? 'Approved (not available yet)' : STATUS_LABELS[s],
+            disabled: s === 'approved' && !canApprove && job.status !== 'approved',
+          }))}
+          onChange={setStatus}
         />
         <TextField label="Revision" value={job.revision} placeholder="blank for first issue" onChange={(v) => set('revision', v)} />
         <DateField
@@ -38,6 +57,18 @@ export function JobPanel({ job, dispatch }: { job: EditorShow['job']; dispatch: 
           value={job.sheet_date}
           onChange={(v) => set('sheet_date', v)}
           hint="Leave blank to print a line for handwriting."
+        />
+        <TextField
+          label="Approved by"
+          value={job.approved_by ?? ''}
+          placeholder="name of the person approving"
+          onChange={(v) => set('approved_by', v)}
+        />
+        <DateField
+          label="Approval date"
+          value={job.approved_on ?? null}
+          onChange={(v) => set('approved_on', v)}
+          hint="Filled in when you choose Approved."
         />
         <NumberField
           label="Contingency"
@@ -49,9 +80,18 @@ export function JobPanel({ job, dispatch }: { job: EditorShow['job']; dispatch: 
           hint="Unlisted items and measurement error. Not a safety factor."
         />
       </div>
+      {job.status === 'approved' && !canApprove ? (
+        <p className="warning" role="alert">
+          ⚠ This show cannot be saved or printed as Approved: {approvalBlockers.join('; ')}. Fix these or choose
+          another status.
+        </p>
+      ) : null}
+      {job.status !== 'approved' && !canApprove ? (
+        <p className="field-hint">Approved becomes available when: {approvalBlockers.join('; ')} – are resolved.</p>
+      ) : null}
       {job.status === 'approved' || job.status === 'superseded' ? (
         <p className="field-hint" role="status">
-          Once saved with this status, the show opens read-only. Changes then need a new revision.
+          Saving with this status makes the show read-only straight away. Changes then need a new revision.
         </p>
       ) : null}
       {job.contingency === 0 ? (

@@ -1,7 +1,7 @@
 // Summary panel. Displays engine results; computes nothing itself.
 
 import { useState, type Dispatch } from 'react';
-import { NO_RATED_ITEM_IN_ZONE, tieSuffix } from '../engine/messages';
+import { NO_RATED_ITEM_IN_ZONE, POINT_MESSAGES, tieSuffix } from '../engine/messages';
 import { ZONE_NAMES, ZONES, type HangResult } from '../engine/types';
 import type { EditorAction, EditorHang } from './editor';
 import { MAX_POINT_KG } from '../schema/limits';
@@ -23,6 +23,8 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
   const [open, setOpen] = useState(false);
   const pc = hang.point_capacity;
   const pointWarn = r.point_status === 'no_source' || r.point_status === 'exceeded';
+  // "No source" outranks "exceeded" in the workbook's status; still say when both apply.
+  const exceededToo = r.point_status === 'no_source' && r.point_used !== null && r.point_used > 1;
   // Spoken when the governing component or its light changes, not on every keystroke
   // that moves the percentage.
   const announcement = r.governing?.light ? `${r.governing_label}: ${LIGHT_WORDS[r.governing.light]}` : r.governing_label;
@@ -152,6 +154,14 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
             ) : null}
             {r.point_message}
           </p>
+          {exceededToo ? <p className="warning">{POINT_MESSAGES.exceeded}</p> : null}
+          {pc.kg !== null && pc.kg > 0 && !pc.print ? (
+            <p className="field-hint">
+              {r.point_used !== null && r.point_used > 1
+                ? 'The capacity will be printed anyway, because the design load exceeds it.'
+                : 'The sheet will say a capacity was stated but not printed.'}
+            </p>
+          ) : null}
         </section>
 
         <section aria-labelledby="capacity-heading">

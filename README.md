@@ -51,7 +51,7 @@ The user guide has the full steps for [installing](docs/user-guide.md#installing
 Each show is saved as a file such as `The Ballroom - Main Hang Left.loadsheet.json`. That file is the record. Keep it in a folder that your Dropbox, OneDrive or Google Drive already syncs if you want a backup.
 
 - **Autosave** keeps your unsaved changes in the browser, in case it closes. It is a safety net, not a backup.
-- **Approved** and **Superseded** shows open read-only. **Create new revision** makes an editable copy (Rev A, Rev B and so on) in a new file, and leaves the original alone.
+- **Approved** needs a clear data check, nothing OVER and a named approver. Saving as **Approved** or **Superseded** makes the show read-only straight away. **Create new revision** makes an editable copy (Rev A, Rev B and so on) in a new file, and leaves the original alone.
 - When you open an older show, the app tells you if any weights or ratings in the equipment list have changed since. Nothing changes unless you choose it.
 
 ## Missing equipment

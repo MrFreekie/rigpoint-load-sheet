@@ -43,10 +43,16 @@ test('create, save, close, reopen and revise a show', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Item, Load path 1 – array row 2' })).toHaveValue('L-Acoustics KARA II');
   await expect(page.getByText('● Unsaved changes')).toHaveCount(0);
 
-  // Approve and save; reopening it is read-only.
+  // Approved needs a name in Approved by; it then fills in today's date.
+  await expect(page.getByRole('option', { name: 'Approved (not available yet)' })).toBeDisabled();
+  await page.getByLabel('Approved by').fill('J Smith');
   await page.getByLabel('Status').selectOption('approved');
+  await expect(page.getByLabel('Approval date')).not.toHaveValue('');
+  // Saving as Approved makes it read-only straight away, and reopening it is read-only too.
   const approved = await save(page);
-  expect(approved.json.job).toMatchObject({ status: 'approved' });
+  expect(approved.json.job).toMatchObject({ status: 'approved', approved_by: 'J Smith' });
+  expect(approved.json.job.approved_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole('heading', { name: 'Read-only: this show is Approved' })).toBeVisible();
   await page.reload();
   await openFile(page, 'Test Job - Hang A.loadsheet.json', approved.text);
   await expect(page.getByRole('heading', { name: 'Read-only: this show is Approved' })).toBeVisible();
@@ -64,6 +70,7 @@ test('create, save, close, reopen and revise a show', async ({ page }) => {
   const revA = await save(page);
   expect(savedName(revA.download)).toBe('Test Job - Hang A - Rev A.loadsheet.json');
   expect(revA.json.job).toMatchObject({ status: 'draft', revision: 'A', sheet_date: null });
+  expect(revA.json.job.approved_by).toBeUndefined();
 });
 
 test('autosave offers to restore unsaved changes after the page is closed', async ({ page }) => {
@@ -85,6 +92,8 @@ test('autosave offers to restore unsaved changes after the page is closed', asyn
   await page.reload();
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator('.show-title')).toHaveText('Untitled show');
+  // The banner goes once the discard is stored; reloading before then would bring it back.
+  await expect(page.getByText(/Restore unsaved changes/)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   await expect(page.getByText(/Restore unsaved changes/)).toHaveCount(0);

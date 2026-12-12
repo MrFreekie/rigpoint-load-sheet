@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { calculate } from '../engine/calculate';
+import { calculateSheet } from '../engine/calculate';
 import { ZONES } from '../engine/types';
 import { clearAutosave, collectOffers, indexedDbStore, removeOffer, removedOffersMessage, writeAutosave, type AutosaveRecord } from '../files/autosave';
 import { compareWithLibrary, type Comparison } from '../files/compare';
@@ -13,15 +13,16 @@ import { contentFingerprint, parseShowFile, serialiseShow, toShowFile } from '..
 import { exampleShow, library, libraryByName } from '../library';
 import { printFooter } from '../print/footer';
 import { LoadSheet } from '../print/LoadSheet';
-import type { ShowFile } from '../schema/show-file';
+import type { JobStatus, ShowFile } from '../schema/show-file';
 import { CompareDialog } from './CompareDialog';
 import { Dialog } from './Dialog';
-import { docReducer, isDirty, newDoc } from './document';
+import { docReducer, isDirty, isLockedStatus, newDoc } from './document';
 import { currentHang, type EditorAction } from './editor';
 import { FieldErrorsContext } from './fields';
 import { contingencyToPercent, formatDateTime, formatKg, showFileName } from './format';
 import { LibraryViewer } from './LibraryViewer';
 import { RecentFilesDialog } from './RecentFilesDialog';
+import { approvalBlockers } from './approval';
 import { HangPanel, JobPanel } from './Panels';
 import { SummaryPanel } from './SummaryPanel';
 import { ThemeButton } from './ThemeButton';
@@ -82,8 +83,11 @@ export function App() {
 
   const show = doc.show;
   const hang = currentHang(show);
-  const result = useMemo(() => calculate(hang, show.job.contingency), [hang, show.job.contingency]);
+  const result = useMemo(() => calculateSheet(hang, show.job.contingency), [hang, show.job.contingency]);
   const dirty = useMemo(() => isDirty(doc), [doc]);
+  const blockers = useMemo(() => approvalBlockers(show, result), [show, result]);
+  /** Marked Approved but not allowed to be: saving and printing are refused until it is fixed. */
+  const approvalInvalid = !doc.locked && show.job.status === 'approved' && blockers.length > 0;
   const contingencyLabel = `(+${contingencyToPercent(show.job.contingency)}%)`;
   const dispatchEdit = (action: EditorAction) => dispatch({ type: 'edit', action });
 
@@ -170,7 +174,16 @@ export function App() {
     fieldErrors.size === 0 ||
     window.confirm(`Some boxes have errors, so ${what} uses the last valid values, not what those boxes show. Continue?`);
 
+  const approvalAllows = (what: string) => {
+    if (!approvalInvalid) return true;
+    window.alert(
+      `${what}: this show is marked Approved, but ${blockers.join('; ')}. Fix these, or choose another status.`,
+    );
+    return false;
+  };
+
   const onPrint = () => {
+    if (!approvalAllows('Not printed')) return;
     if (!confirmWithErrors('the Load Sheet')) return;
     flushSync(() => setPrintedAt(new Date()));
     window.print();
@@ -331,12 +344,26 @@ export function App() {
     const file = toShowFile(show, { appVersion: __APP_VERSION__, specVersion, savedAt: new Date() });
     // Identifies exactly the content being written, so edits made while the save is in
     // progress still count as unsaved.
-    return { text: serialiseShow(file), defaultName, specVersion, fingerprint: contentFingerprint(show) };
+    return {
+      text: serialiseShow(file),
+      defaultName,
+      specVersion,
+      fingerprint: contentFingerprint(show),
+      status: job.status,
+    };
   };
 
-  const afterSave = (fileName: string, saved: { specVersion: string; fingerprint: string }, message: string) => {
+  const afterSave = (
+    fileName: string,
+    saved: { specVersion: string; fingerprint: string; status: JobStatus },
+    message: string,
+  ) => {
     dispatch({ type: 'saved', fileName, ...saved });
-    setNotice(message);
+    setNotice(
+      isLockedStatus(saved.status) && !doc.locked
+        ? `${message} It is ${saved.status === 'approved' ? 'Approved' : 'Superseded'}, so it is now read-only.`
+        : message,
+    );
   };
 
   const saveFailed = (e: unknown) =>
@@ -353,9 +380,10 @@ export function App() {
 
   /** Layer 2: choose where to save, then keep saving there. */
   const onSaveAs = async () => {
+    if (!approvalAllows('Not saved')) return;
     if (!confirmWithErrors('the saved file')) return;
     try {
-      const { text, defaultName, specVersion, fingerprint } = prepareSave();
+      const { text, defaultName, specVersion, fingerprint, status } = prepareSave();
       const h = await pickSaveLocation(defaultName);
       if (!h) return;
       await writeToHandle(h, text);
@@ -363,18 +391,19 @@ export function App() {
       diskStamp.current = await modifiedTime(h);
       rememberRecent(h);
       resetAutosave();
-      afterSave(h.name, { specVersion, fingerprint }, `Saved as ${h.name}. Save will now update this file.`);
+      afterSave(h.name, { specVersion, fingerprint, status }, `Saved as ${h.name}. Save will now update this file.`);
     } catch (e) {
       saveFailed(e);
     }
   };
 
   const onSave = async () => {
+    if (!approvalAllows('Not saved')) return;
     if (!fsAccess) {
       // Layer 1: every browser.
       if (!confirmWithErrors('the saved file')) return;
       try {
-        const { text, defaultName, specVersion, fingerprint } = prepareSave();
+        const { text, defaultName, specVersion, fingerprint, status } = prepareSave();
         downloadText(text, defaultName);
         // The browser cannot say whether the download arrived, so keep a copy in autosave
         // until the user moves on (opens or starts another show) or makes new changes. Not while
@@ -393,7 +422,7 @@ export function App() {
         }
         afterSave(
           defaultName,
-          { specVersion, fingerprint },
+          { specVersion, fingerprint, status },
           `Saved as ${defaultName} – check your downloads folder. Keep that file: it is the record. ` +
             (copyKept
               ? 'The browser cannot confirm the download finished, so a copy stays in autosave until you open or start another show.'
@@ -410,7 +439,7 @@ export function App() {
     }
     if (!confirmWithErrors('the saved file')) return;
     try {
-      const { text, specVersion, fingerprint } = prepareSave();
+      const { text, specVersion, fingerprint, status } = prepareSave();
       if (!(await ensurePermission(handle, 'readwrite'))) {
         saveFailed(new Error(`Permission to save to ${handle.name} was not given. Use Save As to choose a file.`));
         return;
@@ -438,7 +467,7 @@ export function App() {
       diskStamp.current = await modifiedTime(handle);
       rememberRecent(handle);
       resetAutosave();
-      afterSave(handle.name, { specVersion, fingerprint }, `Saved to ${handle.name}.`);
+      afterSave(handle.name, { specVersion, fingerprint, status }, `Saved to ${handle.name}.`);
     } catch (e) {
       saveFailed(e);
     }
@@ -527,13 +556,13 @@ export function App() {
             type="button"
             className="button primary"
             onClick={() => void onSave()}
-            disabled={doc.locked}
+            disabled={doc.locked && !dirty}
             title={handle ? `Save to ${handle.name}` : undefined}
           >
             Save
           </button>
           {fsAccess ? (
-            <button type="button" className="button" onClick={() => void onSaveAs()} disabled={doc.locked}>
+            <button type="button" className="button" onClick={() => void onSaveAs()} disabled={doc.locked && !dirty}>
               Save As
             </button>
           ) : null}
@@ -613,6 +642,11 @@ export function App() {
             <button type="button" className="button primary" onClick={onNewRevision}>
               Create new revision
             </button>
+            {show.job.status === 'approved' ? (
+              <button type="button" className="button" onClick={() => dispatch({ type: 'supersede' })}>
+                Mark as superseded
+              </button>
+            ) : null}
           </div>
         </section>
       ) : null}
@@ -653,7 +687,7 @@ export function App() {
           <main aria-label="Load sheet editor">
             <fieldset key={showId} className="lock editor" disabled={doc.locked}>
               <legend className="visually-hidden">{doc.locked ? 'Show details (read-only)' : 'Show details'}</legend>
-              <JobPanel job={show.job} dispatch={dispatchEdit} />
+              <JobPanel job={show.job} approvalBlockers={blockers} dispatch={dispatchEdit} />
               <HangPanel hang={hang} dispatch={dispatchEdit} />
               <p className="connection-point-note">
                 <strong>Connection point</strong> – above everything; carries the total. See the summary.
@@ -765,6 +799,7 @@ export function App() {
         result={result}
         contingencyLabel={contingencyLabel}
         footer={footer}
+        approvalInvalid={approvalInvalid}
         onOverflow={setPrintOverflow}
       />
     </div>

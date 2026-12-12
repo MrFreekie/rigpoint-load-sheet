@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { ShowFileSchema } from '../schema/show-file';
 import { round, scenarioHang, scenarios } from '../testing/fixtures';
-import { calculate, lightFor } from './calculate';
-import { DATA_CHECK_MISSING, DATA_CHECK_OK, NO_RATED_ITEMS, POINT_MESSAGES } from './messages';
+import { calculate, calculateSheet, lightFor } from './calculate';
+import { DATA_CHECK_MISSING, DATA_CHECK_MISSING_SHEET, DATA_CHECK_OK, NO_RATED_ITEMS, POINT_MESSAGES } from './messages';
 import { ZONES, type Hang, type Row, type Snapshot, type ZoneKey } from './types';
 
 // ---------------------------------------------------------------------------
@@ -495,5 +495,58 @@ describe('awaiting the owner: known disagreements', () => {
     );
     expect(r.point_status).toBe('no_source');
     expect(r.point_message).toBe(POINT_MESSAGES.no_source);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// calculateSheet: the workbook figures, plus QTY? and NO WEIGHT failing the data check
+
+describe('calculateSheet', () => {
+  const strip = (r: ReturnType<typeof calculate>) => {
+    const { rows, flags, data_ok, data_check_message, ...rest } = r;
+    void [rows, flags, data_ok, data_check_message];
+    return rest;
+  };
+
+  it('a named item with a blank or 0 quantity is flagged QTY? and fails the data check', () => {
+    const h = hang({ path1: [row('A', EACH(10, 100), 0), row('B', EACH(10), null), row('C', EACH(5))] });
+    const r = calculateSheet(h, 0.05);
+    expect(r.rows.path1.map((x) => x.flag)).toEqual(['QTY?', 'QTY?', null]);
+    expect(r.flags.map((f) => [f.zone, f.index, f.flag])).toEqual([
+      ['path1', 0, 'QTY?'],
+      ['path1', 1, 'QTY?'],
+    ]);
+    expect(r.data_ok).toBe(false);
+    expect(r.data_check_message).toBe(DATA_CHECK_MISSING_SHEET);
+  });
+
+  it('a note with no item is flagged NO WEIGHT; an empty row is not flagged', () => {
+    const h = hang({
+      hoist: [row(null, null, 1, null, 'Hoist Chain Bag'), row(null, null, 1, null, '   '), row('Hoist', EACH(54, 1000))],
+    });
+    const r = calculateSheet(h, 0.05);
+    expect(r.rows.hoist.map((x) => x.flag)).toEqual(['NO WEIGHT', null, null]);
+    expect(r.data_ok).toBe(false);
+  });
+
+  it('keeps the workbook flag when a row already has one', () => {
+    const r = calculateSheet(hang({ path1: [row('Mystery', null, null), row('Steel', PER_M(null, 1280), 0, 1)] }), 0.05);
+    expect(r.rows.path1.map((x) => x.flag)).toEqual(['NOT FOUND', 'TBC']);
+  });
+
+  it('a clean hang passes, with the same result as calculate', () => {
+    const h = hang({ hook: [row('Link', EACH(0.5, 2500))], path1: [row('Box', EACH(26), 12)] });
+    expect(calculateSheet(h, 0.05)).toEqual(calculate(h, 0.05));
+  });
+
+  it.each(scenarios)('never changes a figure (scenario $id)', (s) => {
+    const h = scenarioHang(s);
+    expect(strip(calculateSheet(h, s.contingency))).toEqual(strip(calculate(h, s.contingency)));
+  });
+
+  it('the Ballroom chain bag (a note with no item) now fails the data check', () => {
+    const ballroom = ShowFileSchema.parse(structuredClone(ballroomJson));
+    const r = calculateSheet(ballroom.hangs[0] as Hang, ballroom.job.contingency);
+    expect(r.flags.map((f) => f.flag)).toEqual(expect.arrayContaining(['NO WEIGHT', 'TBC']));
   });
 });

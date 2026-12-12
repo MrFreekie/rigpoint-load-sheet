@@ -98,7 +98,11 @@ export function SelectField<T extends string>({
   onChange,
   hint,
   className,
-}: FieldShell & { value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
+}: FieldShell & {
+  value: T;
+  options: readonly { value: T; label: string; disabled?: boolean }[];
+  onChange: (v: T) => void;
+}) {
   const id = useId();
   return (
     <Shell id={id} label={label} hint={hint} className={className}>
@@ -109,7 +113,7 @@ export function SelectField<T extends string>({
         onChange={(e) => onChange(e.target.value as T)}
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value}>
+          <option key={o.value} value={o.value} disabled={o.disabled}>
             {o.label}
           </option>
         ))}

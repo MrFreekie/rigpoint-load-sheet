@@ -61,8 +61,12 @@ export interface Hang {
  * - TBC: the item has no recorded weight.
  * - LEN?: a per-metre item with no length.
  * - NOT FOUND: an item is named but the row has no snapshot to calculate from.
+ *
+ * Added by calculateSheet only (not in the workbook; the row still counts as it does there):
+ * - QTY?: an item is named but its quantity is blank or 0, so it adds nothing.
+ * - NO WEIGHT: a row with a note but no item, so it adds nothing.
  */
-export type RowFlag = 'TBC' | 'LEN?' | 'NOT FOUND';
+export type RowFlag = 'TBC' | 'LEN?' | 'NOT FOUND' | 'QTY?' | 'NO WEIGHT';
 
 /** Traffic light for a utilisation. Null when nothing is carried (used = 0). */
 export type Light = 'ok' | 'check' | 'over';

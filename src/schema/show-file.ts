@@ -97,6 +97,9 @@ export const JobSchema = z.object({
     .min(0, { error: 'Contingency must not be negative' })
     .max(1, { error: 'Contingency must be 100% or less' }),
   sheet_date: isoDate('Sheet date'),
+  /** Who approved the show. Optional so that files saved before it existed still open. */
+  approved_by: z.string({ error: 'Approved by must be text' }).optional(),
+  approved_on: isoDate('Approval date').optional(),
 });
 
 export const ShowFileSchema = z.object({
