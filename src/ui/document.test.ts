@@ -35,7 +35,7 @@ describe('saved and unsaved', () => {
 
   it('saving clears the unsaved state and records the file name and spec version', () => {
     const edited = run(openedDoc(file(), null), setVenue);
-    const d = run(edited, { type: 'saved', fileName: 'b.loadsheet.json', specVersion: '2026-11-04', fingerprint: contentFingerprint(edited.show) });
+    const d = run(edited, { type: 'saved', fileName: 'b.loadsheet.json', specVersion: '2026-11-04', fingerprint: contentFingerprint(edited.show), status: 'draft' });
     expect(isDirty(d)).toBe(false);
     expect(d.fileName).toBe('b.loadsheet.json');
     expect(d.show.spec_version).toBe('2026-11-04');
@@ -45,7 +45,7 @@ describe('saved and unsaved', () => {
     const atClick = run(openedDoc(file(), null), setVenue);
     const written = contentFingerprint(atClick.show);
     const during = run(atClick, { type: 'edit', action: { type: 'job', field: 'name', value: 'Changed during the save' } });
-    const after = run(during, { type: 'saved', fileName: 'b.loadsheet.json', specVersion: '2026-11-04', fingerprint: written });
+    const after = run(during, { type: 'saved', fileName: 'b.loadsheet.json', specVersion: '2026-11-04', fingerprint: written, status: 'draft' });
     expect(isDirty(after)).toBe(true);
     expect(after.show.job.name).toBe('Changed during the save');
     expect(after.fileName).toBe('b.loadsheet.json');
@@ -69,10 +69,38 @@ describe('approval lock', () => {
     expect(openedDoc(file(status), null).locked).toBe(false);
   });
 
-  it('changing status to approved during editing does not lock until reopened', () => {
+  it('changing status to approved stays editable until saved', () => {
     const d = run(openedDoc(file(), null), { type: 'edit', action: { type: 'job', field: 'status', value: 'approved' } }, setVenue);
     expect(d.locked).toBe(false);
     expect(d.show.job.venue).toBe('Grand Hotel');
+  });
+
+  it.each(['approved', 'superseded'] as const)('saving as %s locks the show straight away', (status) => {
+    const d = run(openedDoc(file(), null), { type: 'edit', action: { type: 'job', field: 'status', value: status } });
+    const saved = run(d, { type: 'saved', fileName: 'x.loadsheet.json', specVersion: 'v', fingerprint: contentFingerprint(d.show), status });
+    expect(saved.locked).toBe(true);
+    expect(run(saved, setVenue)).toBe(saved);
+  });
+
+  it.each(['draft', 'issued'] as const)('saving as %s leaves the show editable', (status) => {
+    const d = openedDoc(file(status), null);
+    expect(run(d, { type: 'saved', fileName: 'x', specVersion: 'v', fingerprint: d.savedFingerprint, status }).locked).toBe(false);
+  });
+
+  it('an approved, read-only show can be marked superseded, and nothing else changes', () => {
+    const d = openedDoc(file('approved'), 'x.loadsheet.json');
+    const after = run(d, { type: 'supersede' });
+    expect(after.locked).toBe(true);
+    expect(after.show.job.status).toBe('superseded');
+    expect(after.show.hangs).toBe(d.show.hangs);
+    expect(isDirty(after)).toBe(true);
+  });
+
+  it('only an approved show can be marked superseded', () => {
+    for (const status of ['draft', 'issued', 'superseded'] as const) {
+      const d = openedDoc(file(status), null);
+      expect(run(d, { type: 'supersede' })).toBe(d);
+    }
   });
 });
 
@@ -90,6 +118,14 @@ describe('create new revision', () => {
     expect(rev.fileName).toBeNull();
     expect(isDirty(rev)).toBe(true);
     expect(rev.show.hangs).toEqual(approvedA.show.hangs);
+  });
+
+  it('clears the approval, which belongs to the old revision', () => {
+    const f = file('approved', 'A');
+    const signed = openedDoc({ ...f, job: { ...f.job, approved_by: 'J Smith', approved_on: '2026-12-01' } }, null);
+    const job = run(signed, { type: 'new-revision' }).show.job;
+    expect(job.approved_by).toBeUndefined();
+    expect(job.approved_on).toBeUndefined();
   });
 
   it('leaves the original untouched', () => {

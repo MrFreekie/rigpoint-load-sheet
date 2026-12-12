@@ -23,6 +23,7 @@ async function printToPdf(page: Page, name: string): Promise<Buffer> {
 }
 
 const sheet = (page: Page) => page.getByTestId('load-sheet');
+const POINT_NO_SOURCE = '⚠ CAPACITY STATED WITH NO SOURCE – attribute the figure before relying on it.';
 
 /**
  * The page box clips anything taller than A4, so a one-page PDF alone does not prove that
@@ -66,7 +67,7 @@ test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) =
   await expect(s).toContainText('TOTAL STATIC WEIGHT444.66 kg');
   await expect(s).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80');
   await expect(s.locator('.ls-governing')).toContainText('46.7% OK');
-  await expect(s).toContainText('⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? flags.');
+  await expect(s).toContainText('⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? / QTY? / NO WEIGHT flags.');
   await expect(s).toContainText('Design load submitted for approval by the venue / structural engineer.');
   await expect(s).toContainText('Taken from the Spec library in this app'.replace('Taken', 'taken'));
   await expect(s.locator('.ls-watermark')).toHaveText('DRAFT');
@@ -129,7 +130,8 @@ test('approved: no watermark; stated capacity, body up and top rigging not inclu
   await page.emulateMedia({ media: 'print' });
   const s = sheet(page);
   await expect(s.locator('.ls-watermark')).toHaveCount(0);
-  await expect(s).toContainText('Stated 1,000 kg – 46.7% used.  Source: NOT STATED  Conditions: Vertical only');
+  await expect(s).toContainText('Stated 1,000 kg – used 46.7% OK.  Source: NOT STATED  Conditions: Vertical only');
+  await expect(s.locator('.ls-point .ls-red')).toHaveText(POINT_NO_SOURCE);
   await expect(s).toContainText('Body up – hoist checked against the hook load; its own weight, chain and cables hang on the top rigging.');
   await expect(
     s.locator('.ls-statements .ls-red', { hasText: 'Top rigging:' }),
@@ -193,3 +195,32 @@ for (const rowCount of [60, 90, 120]) {
     for (const [i, n] of textOperationsPerPage(pdf).entries()) expect(n, `page ${i + 1} has content`).toBeGreaterThan(10);
   });
 }
+
+test('an exceeded point capacity is printed even when "Print stated capacity" is No', async ({ page }) => {
+  await start(page);
+  const f = structuredClone(ballroom);
+  const hang = f.hangs[0] as unknown as Record<string, unknown>;
+  hang.point_capacity = { kg: 400, source: 'Venue tech spec', conditions: '', print: false };
+  await openFile(page, 'over.loadsheet.json', JSON.stringify(f));
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ media: 'print' });
+  const s = sheet(page);
+  await expect(s).toContainText('Stated 400 kg – used 116.7% OVER.');
+  await expect(s).toContainText('(printed because the design load exceeds it)');
+  await expect(s.locator('.ls-point .ls-red')).toHaveText('⚠ DESIGN LOAD EXCEEDS STATED POINT CAPACITY');
+  await expect(s).not.toContainText('Design load submitted for approval');
+});
+
+test('a stated capacity that is not printed is not called "submitted for approval"', async ({ page }) => {
+  await start(page);
+  const f = structuredClone(ballroom);
+  const hang = f.hangs[0] as unknown as Record<string, unknown>;
+  hang.point_capacity = { kg: 1234, source: 'Venue tech spec', conditions: '', print: false };
+  await openFile(page, 'unprinted.loadsheet.json', JSON.stringify(f));
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ media: 'print' });
+  const s = sheet(page);
+  await expect(s).toContainText('A capacity has been stated but is not printed on this sheet.');
+  await expect(s).not.toContainText('Design load submitted for approval');
+  await expect(s).not.toContainText('1,234');
+});

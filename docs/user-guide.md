@@ -81,6 +81,8 @@ To make your own:
 | Designer | Who designed the system |
 | Venue | Where it is |
 | Status | Draft, Issued, Approved or Superseded. See [Issuing, approving and revising](#issuing-approving-and-revising) |
+| Approved by | The name of the person approving the sheet. Needed before you can choose Approved |
+| Approval date | Filled in with today's date when you choose Approved. You can change it |
 | Revision | The first issue has no revision letter, so leave it blank. The next is Rev A, then Rev B. The app fills it in when you make a new revision |
 | Sheet Date | The date on the printed sheet. Leave it blank to print a line you can write on |
 | Contingency | 5% unless you have a reason to change it. It covers unlisted items and measurement error, and is not a safety factor |
@@ -114,7 +116,7 @@ Each zone has its own card with a short reminder of what belongs in it.
 3. Enter the **Qty**.
 4. If the item is sold by the metre (cable, chain, sling), enter the **Length** in metres. The length box only switches on for these items.
 
-You can also type a **Note** on a row, such as "Rigging Frame". A row can have a note and no item: it weighs nothing, but it shows on the print. This is useful for something you know is there but have no weight for yet.
+You can also type a **Note** on a row, such as "Rigging Frame". A row can have a note and no item, for something you know is there but have no weight for yet. It weighs nothing, so the app flags it ⚠ NO WEIGHT and the sheet says MISSING DATA until you pick an item for it.
 
 ### Changing the order
 
@@ -152,6 +154,8 @@ A show file with a number over a limit will not open, and the app says which one
 | ⚠ TBC | The library has no weight for this item yet | The row is left out of the totals. Ask for the weight to be added to the library, or use a different item |
 | ⚠ LEN? | The item is sold by the metre and has no length | Enter the length |
 | ⚠ NOT FOUND | There is no weight data for the item | The row is left out of the totals. Check the item |
+| ⚠ QTY? | The item has no quantity, or the quantity is 0 | The row adds nothing to the totals. Enter the quantity |
+| ⚠ NO WEIGHT | The row has a note but no item | The row adds nothing to the totals. Pick an item for it |
 
 While any row has one of these flags, the Summary says **MISSING DATA – total understated**, and so does the printed sheet. Your real load is higher than the figures shown.
 
@@ -193,7 +197,7 @@ If the venue has given you a capacity for the point, enter it under **Stated poi
 - The design load is more than the stated capacity: a warning.
 - Otherwise: the capacity is recorded, to be confirmed by the venue or structural engineer.
 
-Set **Print stated capacity on Load Sheet?** to Yes if you want it on the print.
+Set **Print stated capacity on Load Sheet?** to Yes if you want it on the print. If you leave it at No, the sheet says a capacity was stated but not printed. If the design load is more than the stated capacity, the sheet always prints the capacity and the warning, whatever you chose.
 
 The point is checked separately and never counts as the governing component.
 
@@ -253,12 +257,23 @@ Use **Status** to show where the sheet is in its life:
 |---|---|
 | Draft | Still being worked on. The print carries a faint DRAFT watermark |
 | Issued | Sent out |
-| Approved | Signed off. The show becomes read-only |
+| Approved | Signed off. The show becomes read-only as soon as you save it |
 | Superseded | Replaced by a later revision. Read-only. You set this by hand: the app does not change an old revision to Superseded when you make a new one |
 
-An **Approved** or **Superseded** show opens read-only, with a banner explaining why. You cannot change it by accident.
+You can only choose **Approved** when:
 
-To change an approved show, press **Create new revision**. The app makes an editable draft copy with the next revision letter (blank, then A, then B, and so on) and a blank sheet date. Save it, and it goes into a new file with the revision in its name. The original approved file is never touched.
+- the data check is clear (no MISSING DATA)
+- no component is OVER
+- the design load is not more than the stated point capacity
+- a name is entered in **Approved by**
+
+Until then, the Status list shows "Approved (not available yet)" and says what is missing. If a show is already set to Approved and you then make a change that breaks one of these rules, the app will not save or print it until you fix it or choose another status.
+
+The name and date of the approval are saved in the file and printed in the sheet's header.
+
+An **Approved** or **Superseded** show is read-only, with a banner explaining why. You cannot change it by accident. To mark an old approved sheet as replaced, open it and press **Mark as superseded** on the banner, then Save. This is the only change you can make to an approved show.
+
+To change an approved show, press **Create new revision**. The app makes an editable draft copy with the next revision letter (blank, then A, then B, and so on), a blank sheet date and no approval. Save it, and it goes into a new file with the revision in its name. The original approved file is never touched.
 
 ## Printing the Load Sheet
 
@@ -341,18 +356,21 @@ You cannot add your own one-off items in the app. Every weight and rating comes 
 
 If something you need is missing, or a figure looks wrong, tell the person who looks after the app. Send them the manufacturer's data sheet or certificate, or your own measurement. Once it has been checked and added, everyone gets it with the next update.
 
-Until then, you can add a row with just a **Note** and no item so that it at least shows on the print. Remember that it adds no weight.
+Until then, you can add a row with just a **Note** and no item so that it at least shows on the print. It adds no weight, so it is flagged ⚠ NO WEIGHT and the sheet says MISSING DATA. That is deliberate: the total really is understated.
 
 ## Problems and questions
 
 **My total looks too low.**
-Look for ⚠ TBC, ⚠ LEN? or ⚠ NOT FOUND flags on the rows. Those rows are left out of the total until they are fixed. The Summary says MISSING DATA while any are left.
+Look for ⚠ TBC, ⚠ LEN?, ⚠ NOT FOUND, ⚠ QTY? or ⚠ NO WEIGHT flags on the rows. Those rows are left out of the total until they are fixed. The Summary says MISSING DATA while any are left.
 
 **The length box will not let me type.**
 It only works for items sold by the metre. For everything else, use Qty.
 
 **I cannot edit anything.**
 The show is Approved or Superseded, so it is read-only. Press **Create new revision** to make an editable copy.
+
+**I cannot choose Approved.**
+Approved needs a clear data check, nothing OVER, the point capacity not exceeded and a name in **Approved by**. The message under Status says which of these is missing.
 
 **I pressed Save but cannot find the file.**
 In browsers other than Chrome and Edge on a computer, Save downloads the file. Look in your Downloads folder, then move it somewhere safe.

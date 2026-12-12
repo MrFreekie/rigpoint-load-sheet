@@ -28,7 +28,9 @@ export type DocAction =
   | { type: 'open'; show: ShowFile; fileName: string | null }
   | { type: 'restore'; show: ShowFile; fileName: string | null; savedFingerprint: string; locked: boolean }
   /** `fingerprint` is that of the content actually written, not of whatever is on screen when the save finishes. */
-  | { type: 'saved'; fileName: string; specVersion: string; fingerprint: string }
+  | { type: 'saved'; fileName: string; specVersion: string; fingerprint: string; status: JobStatus }
+  /** Approved → Superseded. The one change allowed on a read-only show. */
+  | { type: 'supersede' }
   | { type: 'new-revision' }
   | { type: 'library-update'; items: ReadonlySet<string>; library: ReadonlyMap<string, SpecItem> };
 
@@ -97,14 +99,23 @@ export function docReducer(doc: Doc, action: DocAction): Doc {
         // What was written, not the current content: edits made while the save was in
         // progress stay unsaved.
         savedFingerprint: action.fingerprint,
+        // Saved as Approved or Superseded: read-only from now, not only when next opened.
+        locked: doc.locked || isLockedStatus(action.status),
       };
+    case 'supersede':
+      if (doc.show.job.status !== 'approved') return doc;
+      return { ...doc, show: { ...doc.show, job: { ...doc.show.job, status: 'superseded' } } };
     case 'new-revision': {
       // An editable copy; the original file is untouched and the copy is saved under a new name.
       const next = nextRevision(doc.show.job.revision);
+      // The approval belongs to the old revision.
+      const job = { ...doc.show.job };
+      delete job.approved_by;
+      delete job.approved_on;
       return {
         show: {
           ...doc.show,
-          job: { ...doc.show.job, status: 'draft', revision: next ?? '', sheet_date: null },
+          job: { ...job, status: 'draft', revision: next ?? '', sheet_date: null },
         },
         fileName: null,
         savedFingerprint: '',

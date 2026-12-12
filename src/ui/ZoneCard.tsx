@@ -34,6 +34,8 @@ const FLAG_TEXT: Record<RowFlag, string> = {
   TBC: 'no recorded weight, excluded from totals',
   'LEN?': 'enter a length, excluded from totals',
   'NOT FOUND': 'no weight data, excluded from totals',
+  'QTY?': 'enter a quantity, counts as nothing until you do',
+  'NO WEIGHT': 'a note with no item adds no weight – pick an item',
 };
 
 function FlagBadge({ flag }: { flag: RowFlag }) {

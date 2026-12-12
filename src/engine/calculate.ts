@@ -3,6 +3,7 @@
 
 import {
   DATA_CHECK_MISSING,
+  DATA_CHECK_MISSING_SHEET,
   DATA_CHECK_OK,
   NO_RATED_ITEMS,
   POINT_MESSAGES,
@@ -226,5 +227,44 @@ export function calculate(hang: Hang, contingency: number): HangResult {
     point_used: pointUsed,
     point_light: pointUsed === null ? null : lightFor(pointUsed),
     warnings,
+  };
+}
+
+/** The flag calculateSheet adds to a row the workbook does not flag, or null. */
+function entryFlag(row: Row): RowFlag | null {
+  if (row.item) return row.qty ? null : 'QTY?';
+  return row.note && row.note.trim() !== '' ? 'NO WEIGHT' : null;
+}
+
+/**
+ * Calculate one hang for the app and the printed sheet.
+ *
+ * Every figure is exactly as `calculate` (the workbook rules). On top of that, rows the
+ * workbook silently counts as 0 kg fail the data check: a named item with a blank or 0
+ * quantity (QTY?) and a note with no item (NO WEIGHT). Rows already flagged keep their flag.
+ */
+export function calculateSheet(hang: Hang, contingency: number): HangResult {
+  const result = calculate(hang, contingency);
+  const rows = zoneRecord((zone) =>
+    result.rows[zone].map((r) => {
+      if (r.flag) return r;
+      const source = hang.zones[zone][r.index];
+      const flag = source ? entryFlag(source) : null;
+      return flag ? { ...r, flag } : r;
+    }),
+  );
+  const flags: FlagEntry[] = [];
+  for (const zone of ZONES) {
+    for (const r of rows[zone]) {
+      if (r.flag) flags.push({ zone, index: r.index, note: r.note, item: r.item, flag: r.flag });
+    }
+  }
+  const dataOk = flags.length === 0;
+  return {
+    ...result,
+    rows,
+    flags,
+    data_ok: dataOk,
+    data_check_message: dataOk ? DATA_CHECK_OK : DATA_CHECK_MISSING_SHEET,
   };
 }
