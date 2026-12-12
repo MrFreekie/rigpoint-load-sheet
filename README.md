@@ -42,7 +42,7 @@ Once you have opened the app once, it works offline, installed or not. On a comp
 
 On Android, once the app is installed, you can share a show file from email or chat straight into it.
 
-When there is a new version, the app shows **Update available – reload**. Press **Reload** when it suits you; unsaved changes are kept and offered back.
+When there is a new version, the app shows **Update available – reload**. Press **Reload** when it suits you; unsaved changes are kept and offered back. Only that window reloads: other open windows keep your work until you reload them.
 
 The user guide has the full steps for [installing](docs/user-guide.md#installing-the-app-and-working-offline) and [updates](docs/user-guide.md#updates).
 

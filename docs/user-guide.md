@@ -236,9 +236,15 @@ Choose **Restore** to get them back, or **Discard** to throw them away.
 
 If more than one show was left unsaved, the app offers them one at a time, newest first. You can carry on working while an offer waits: your current show is still autosaved, and the offer stays until you answer it.
 
+Each window of the app keeps its own autosave, so you can have two shows open in two windows without one losing the other's changes. A show that is still open in another window is not offered: it is only offered once that window has closed.
+
+On a phone, the app saves its autosave straight away when you switch to another app or lock the screen, as the phone may close the app without warning.
+
 If you saved by downloading the file (Safari, Firefox and phones), the app keeps its copy until you start another show, in case the download did not arrive. Next time it may offer that copy too: restore it only if the file is missing.
 
 Autosave is a safety net for that one browser on that one device. It is not a backup, and it disappears if you clear your browsing data. Always save to a file. In a private or incognito window, autosave may not work at all, and the app tells you so.
+
+On an iPhone or iPad, Safari may clear a website's stored data if you have not opened it for about a week. That includes the autosave and the offline copy of the app. Adding the app to your Home Screen avoids this, but the Home Screen app keeps its own storage: an autosave made in a Safari tab is not offered in the Home Screen app, and the other way round.
 
 ### When the equipment list has changed
 
@@ -313,7 +319,7 @@ Sharing a show file into the app only works once the app is installed. Then you 
 
 ### On an iPhone or iPad (Safari)
 
-Open the site, tap the Share button, then **Add to Home Screen**.
+Open the site, tap the Share button, then **Add to Home Screen**. Then open the app from the Home Screen once while you have signal, so it can store itself for offline use. Adding it in the van and opening it for the first time on a site with no signal will not work.
 
 ### Offline
 
@@ -325,9 +331,11 @@ You do not need to do anything to get updates.
 
 1. When a new version is ready, a banner appears at the top: **Update available – reload**.
 2. Carry on with what you are doing. The app never changes in the middle of your work.
-3. Press **Reload** when it suits you. If you have unsaved changes, it asks first. If autosave is working, they are offered back straight after the reload (apart from the last few seconds of typing): press **Restore**. If autosave is not working, the app warns you that they will be lost, so save first.
+3. Press **Reload** when it suits you. If you have unsaved changes, it asks first. If autosave is working, they are offered back straight after the reload: press **Restore**. If autosave is not working, the app warns you that they will be lost, so save first.
 
-If you ignore the banner, the new version is used the next time you fully close and reopen the app.
+Only the window where you press Reload reloads. If the app is open in other windows too, they carry on with your work on screen and show **Newer version running in another window**. Save in that window, then press **Reload this window**.
+
+If you ignore the banner, the new version is used once every window of the app has been closed and the app is opened again. On a phone, that means closing the app from the app switcher, not just going back to the home screen.
 
 The app and equipment list versions are shown in small type at the top of the screen, under the buttons, and on the footer of every print.
 
