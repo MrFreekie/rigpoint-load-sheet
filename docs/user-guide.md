@@ -159,6 +159,8 @@ A show file with a number over a limit will not open, and the app says which one
 
 While any row has one of these flags, the Summary says **MISSING DATA – total understated**, and so does the printed sheet. Your real load is higher than the figures shown.
 
+The figures are also marked **PROVISIONAL**: the total static weight, the connection point loads, and the printed sheet, which says so in a red box under the title. The OK and CHECK lights in the Summary and the capacity summary turn grey with a dashed outline instead of green or amber, because a missing weight could push them higher. An OVER stays red: missing data only adds load. The lights on the item rows are not changed. The marks go once every flag is resolved.
+
 ## Reading the results
 
 The **Summary** panel sits beside the zones on a laptop. On a phone it is at the bottom, and **Hide details** folds it away.

@@ -231,6 +231,22 @@
 .ls-light-ok { background: #c6efce; color: #006100; }
 .ls-light-check { background: #ffeb9c; color: #6b3d00; }
 .ls-light-over { background: #ffc7ce; color: #9c0006; outline: 0.3mm solid #9c0006; }
+/* Missing data: an OK or CHECK may be too low, so it is not shown green or amber. */
+.ls-light-provisional { background: #fff; color: #000; outline: 0.3mm dashed #000; }
+
+.ls-provisional {
+  color: #9c0006;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.ls-provisional-note {
+  color: #9c0006 !important;
+  font-weight: 800;
+  border: 0.4mm solid #9c0006;
+  padding: 0.6mm 1.5mm;
+}
 
 /* Connection point and capacity */
 .ls-point,

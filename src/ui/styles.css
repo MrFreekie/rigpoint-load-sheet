@@ -566,6 +566,28 @@ input[aria-invalid='true'] {
   color: var(--muted);
 }
 
+/* Missing data: an OK or CHECK may be too low, so it is not shown green or amber. */
+.light-provisional {
+  background: var(--surface-2);
+  color: var(--text);
+  outline: 2px dashed var(--border-strong);
+  outline-offset: -2px;
+}
+
+.provisional-tag {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--over-text);
+  text-align: right;
+}
+
+.provisional-line {
+  text-align: left;
+  margin: 0.25rem 0;
+}
+
 .light-large {
   font-size: 1.5rem;
   padding: 0.2rem 0.8rem;

@@ -109,13 +109,14 @@ test('the summary bar names its figures, announces only a change of state, and d
   const bar = page.getByRole('link', { name: /^Go to summary/ });
   await expect(bar).toBeVisible();
   // The name contains everything the bar shows (label in name), starting with what it does.
-  await expect(bar).toHaveAccessibleName(/^Go to summary: 444\.66 kg.*46\.7%.*OK/);
+  // The example has missing data, so its light is provisional.
+  await expect(bar).toHaveAccessibleName(/^Go to summary: 444\.66 kg.*46\.7%.*OK – provisional/);
 
   // Only the hidden status line is a live region, and it changes with the light, not the percentage.
   await expect(page.locator('.governing')).not.toHaveAttribute('aria-live', /.+/);
   const live = page.locator('#summary > p[aria-live="polite"]');
   const before = (await live.textContent()) ?? '';
-  expect(before).toMatch(/: OK$/);
+  expect(before).toMatch(/: OK – PROVISIONAL$/);
   await contingency(page).fill('6');
   await expect(page.locator('.governing')).not.toContainText('46.7%');
   expect(await live.textContent()).toBe(before);
