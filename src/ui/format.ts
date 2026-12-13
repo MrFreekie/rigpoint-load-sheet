@@ -43,6 +43,25 @@ export function formatDateTime(ms: number): string {
 
 export const LIGHT_WORDS: Record<Light, string> = { ok: 'OK', check: 'CHECK', over: 'OVER' };
 
+/**
+ * Shown beside the totals, point loads and governing light when the data check fails:
+ * a row adds nothing, so those figures are understated and an OK or CHECK light may be too low.
+ */
+export const PROVISIONAL = 'PROVISIONAL';
+export const PROVISIONAL_NOTE = 'PROVISIONAL – data is missing, so the totals and loads on this sheet are understated.';
+export const PROVISIONAL_LIGHT_NOTE = 'PROVISIONAL – data is missing, so the percentages may be too low.';
+
+/** The word for a light as spoken, marked provisional when the data check fails. An OVER stays OVER: missing data only adds load. */
+export function lightWord(light: Light, provisional = false): string {
+  return provisional && light !== 'over' ? `${LIGHT_WORDS[light]} – ${PROVISIONAL}` : LIGHT_WORDS[light];
+}
+
+/** CSS suffix for a light: a provisional OK or CHECK is shown neutral, not green or amber. */
+export function lightClass(light: Light | null, provisional = false): string {
+  if (!light) return 'none';
+  return provisional && light !== 'over' ? 'provisional' : light;
+}
+
 /** Contingency fraction as a percentage number for editing, without float noise (0.07 → 7). */
 export function contingencyToPercent(fraction: number): number {
   return Number((fraction * 100).toFixed(6));

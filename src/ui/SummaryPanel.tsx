@@ -6,7 +6,7 @@ import { ZONE_NAMES, ZONES, type HangResult } from '../engine/types';
 import type { EditorAction, EditorHang } from './editor';
 import { MAX_POINT_KG } from '../schema/limits';
 import { ChoiceField, NumberField, TextField } from './fields';
-import { formatKg, formatSwl, LIGHT_WORDS } from './format';
+import { formatKg, formatSwl, lightWord, PROVISIONAL, PROVISIONAL_LIGHT_NOTE } from './format';
 import { TrafficLight } from './TrafficLight';
 
 interface Props {
@@ -24,10 +24,15 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
   const pc = hang.point_capacity;
   const pointWarn = r.point_status === 'no_source' || r.point_status === 'exceeded';
   // "No source" outranks "exceeded" in the workbook's status; still say when both apply.
+  // Missing data: the totals and loads are understated and an OK or CHECK may be too low.
+  const provisional = !r.data_ok;
+  const tag = provisional ? <span className="provisional-tag">{PROVISIONAL}</span> : null;
   const exceededToo = r.point_status === 'no_source' && r.point_used !== null && r.point_used > 1;
   // Spoken when the governing component or its light changes, not on every keystroke
   // that moves the percentage.
-  const announcement = r.governing?.light ? `${r.governing_label}: ${LIGHT_WORDS[r.governing.light]}` : r.governing_label;
+  const announcement = r.governing?.light
+    ? `${r.governing_label}: ${lightWord(r.governing.light, provisional)}`
+    : r.governing_label;
 
   return (
     <aside className={`card summary${open ? ' open' : ''}`} aria-labelledby="summary-heading" id="summary">
@@ -53,15 +58,22 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
         <p className="governing-item">{r.governing_label}</p>
         {r.governing ? (
           <p className="governing-figures">
-            <TrafficLight used={r.governing.used} light={r.governing.light} large />
+            <TrafficLight used={r.governing.used} light={r.governing.light} large provisional={provisional} />
             <span className="governing-zone">{ZONE_NAMES[r.governing.zone]}</span>
           </p>
+        ) : null}
+        {r.governing && provisional && r.governing.light !== 'over' ? (
+          <p className="provisional-tag provisional-line">{PROVISIONAL_LIGHT_NOTE}</p>
         ) : null}
         <p className="governing-note">Equipment only – the connection point is reported separately.</p>
       </div>
 
       <p className="total-static">
-        Total static weight <strong>{formatKg(r.total_static)}</strong>
+        Total static weight{' '}
+        <strong>
+          {formatKg(r.total_static)}
+          {tag}
+        </strong>
       </p>
 
       <p className={r.data_ok ? 'data-ok' : 'warning'} role="status">
@@ -98,18 +110,27 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
                 Static load at point – <strong>UNFACTORED</strong>
                 <span className="dt-sub">figure for structural assessment / approval</span>
               </dt>
-              <dd>{formatKg(r.static_load_point)}</dd>
+              <dd>
+                {formatKg(r.static_load_point)}
+                {tag}
+              </dd>
             </div>
             <div>
               <dt>Contingency {contingencyLabel}</dt>
-              <dd>{formatKg(r.contingency_kg)}</dd>
+              <dd>
+                {formatKg(r.contingency_kg)}
+                {tag}
+              </dd>
             </div>
             <div className="figure-strong">
               <dt>
                 Design load at point
                 <span className="dt-sub">rigging capacity check</span>
               </dt>
-              <dd>{formatKg(r.design_load_point)}</dd>
+              <dd>
+                {formatKg(r.design_load_point)}
+                {tag}
+              </dd>
             </div>
           </dl>
 
@@ -149,7 +170,7 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
           <p className={pointWarn ? 'warning' : 'point-status'} role="status">
             {r.point_used !== null ? (
               <>
-                <TrafficLight used={r.point_used} light={r.point_light} />{' '}
+                <TrafficLight used={r.point_used} light={r.point_light} provisional={provisional} />{' '}
               </>
             ) : null}
             {r.point_message}
@@ -167,6 +188,7 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
         <section aria-labelledby="capacity-heading">
           <h3 id="capacity-heading">Capacity summary</h3>
           <p className="section-hint">Each component checked against the load it carries.</p>
+          {provisional ? <p className="provisional-tag provisional-line">{PROVISIONAL_LIGHT_NOTE}</p> : null}
           <table className="capacity">
             <thead>
               <tr>
@@ -188,7 +210,7 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
                     </td>
                     <td data-label="SWL / WLL">{g ? formatSwl(g.swl_kg) : ''}</td>
                     <td data-label={`Carried ${contingencyLabel}`}>{g ? formatKg(g.carried_design) : ''}</td>
-                    <td data-label="Used">{g ? <TrafficLight used={g.used} light={g.light} /> : ''}</td>
+                    <td data-label="Used">{g ? <TrafficLight used={g.used} light={g.light} provisional={provisional} /> : ''}</td>
                   </tr>
                 );
               })}

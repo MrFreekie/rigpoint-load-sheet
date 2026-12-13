@@ -66,7 +66,7 @@ test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) =
   await expect(s).toContainText('Static load-path analysis – single hang');
   await expect(s).toContainText('TOTAL STATIC WEIGHT444.66 kg');
   await expect(s).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80');
-  await expect(s.locator('.ls-governing')).toContainText('46.7% OK');
+  await expect(s.locator('.ls-governing')).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80 – PROVISIONAL46.7% OK');
   await expect(s).toContainText('⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? / QTY? / NO WEIGHT flags.');
   await expect(s).toContainText('Design load submitted for approval by the venue / structural engineer.');
   await expect(s).toContainText('Taken from the Spec library in this app'.replace('Taken', 'taken'));
@@ -130,7 +130,7 @@ test('approved: no watermark; stated capacity, body up and top rigging not inclu
   await page.emulateMedia({ media: 'print' });
   const s = sheet(page);
   await expect(s.locator('.ls-watermark')).toHaveCount(0);
-  await expect(s).toContainText('Stated 1,000 kg – used 46.7% OK.  Source: NOT STATED  Conditions: Vertical only');
+  await expect(s).toContainText('Stated 1,000 kg – used 46.7% OK PROVISIONAL.  Source: NOT STATED  Conditions: Vertical only');
   await expect(s.locator('.ls-point .ls-red')).toHaveText(POINT_NO_SOURCE);
   await expect(s).toContainText('Body up – hoist checked against the hook load; its own weight, chain and cables hang on the top rigging.');
   await expect(
@@ -195,6 +195,55 @@ for (const rowCount of [60, 90, 120]) {
     for (const [i, n] of textOperationsPerPage(pdf).entries()) expect(n, `page ${i + 1} has content`).toBeGreaterThan(10);
   });
 }
+
+test('missing data marks the totals, point loads and summary lights PROVISIONAL, on screen and in print', async ({ page }) => {
+  await start(page);
+  // The Ballroom has a note-only row (Hoist Chain Bag), so its data check fails.
+  await page.getByRole('button', { name: 'Load example' }).click();
+  const summary = page.locator('#summary');
+  await expect(summary.locator('dd .provisional-tag, .total-static .provisional-tag')).toHaveCount(4); // total, static, contingency, design
+  await expect(summary.locator('.governing .light')).toHaveClass(/light-provisional/);
+  await expect(summary.locator('.governing')).toContainText('46.7%OK – provisional');
+  await expect(summary.locator('.governing')).toContainText('PROVISIONAL – data is missing, so the percentages may be too low.');
+  await expect(summary.locator('.capacity .light-provisional')).toHaveCount(5);
+
+  await page.emulateMedia({ media: 'print' });
+  const s = sheet(page);
+  await expect(s.locator('.ls-provisional-note')).toHaveText(
+    'PROVISIONAL – data is missing, so the totals and loads on this sheet are understated.',
+  );
+  await expect(s.locator('.ls-total')).toContainText('PROVISIONAL');
+  await expect(s.locator('.ls-figures .ls-provisional')).toHaveCount(3);
+  await expect(s.locator('.ls-governing .ls-light')).toHaveClass(/ls-light-provisional/);
+  await expect(s.locator('.ls-capacity h2')).toContainText('– PROVISIONAL, data missing');
+  await expect(s.locator('.ls-capacity .ls-light-provisional')).toHaveCount(6); // five zones and the governing row
+  // The item rows keep their own lights.
+  await expect(s.locator('.ls-items .ls-light-ok').first()).toBeVisible();
+  expect(pdfPages(await printToPdf(page, 'provisional.pdf'))).toBe(1);
+  await expectNothingClipped(page);
+});
+
+test('with the data check clear nothing is marked PROVISIONAL', async ({ page }) => {
+  await start(page);
+  const f = structuredClone(ballroom);
+  // Remove the two rows that fail the data check: the sling with no recorded weight (TBC)
+  // and the note-only Hoist Chain Bag row.
+  f.hangs[0]!.zones.top_rigging!.splice(0, 1);
+  f.hangs[0]!.zones.hoist!.splice(2, 1);
+  await openFile(page, 'clear.loadsheet.json', JSON.stringify(f));
+  await page.keyboard.press('Escape'); // close any library differences dialog
+  const summary = page.locator('#summary');
+  await expect(summary).toContainText('OK – all line data resolved');
+  await expect(summary.locator('.provisional-tag')).toHaveCount(0);
+  await expect(summary.locator('.governing .light')).toHaveClass(/light-ok/);
+
+  await page.emulateMedia({ media: 'print' });
+  const s = sheet(page);
+  await expect(s.locator('.ls-provisional-note')).toHaveCount(0);
+  await expect(s.locator('.ls-provisional')).toHaveCount(0);
+  await expect(s.locator('.ls-governing')).not.toContainText('PROVISIONAL');
+  await expect(s.locator('.ls-governing .ls-light')).toHaveClass(/ls-light-ok/);
+});
 
 test('an exceeded point capacity is printed even when "Print stated capacity" is No', async ({ page }) => {
   await start(page);

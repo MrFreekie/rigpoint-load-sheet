@@ -5,7 +5,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NO_RATED_ITEM_IN_ZONE } from '../engine/messages';
 import { ZONE_NAMES, ZONES, type HangResult, type Light, type RowResult, type ZoneKey } from '../engine/types';
 import type { EditorHang, EditorShow } from '../ui/editor';
-import { formatDate, formatKg, formatPct, formatSpecKg, formatSwl, LIGHT_WORDS } from '../ui/format';
+import {
+  formatDate,
+  formatKg,
+  formatPct,
+  formatSpecKg,
+  formatSwl,
+  LIGHT_WORDS,
+  lightClass,
+  PROVISIONAL,
+  PROVISIONAL_NOTE,
+} from '../ui/format';
 import { POINT_MESSAGES, tieSuffix } from '../engine/messages';
 import { SMALL_PRINT } from './small-print';
 import './print.css';
@@ -45,9 +55,9 @@ const STATUS_WORDS = { draft: 'Draft', issued: 'Issued', approved: 'Approved', s
 const yesNo = (v: boolean | null) => (v === null ? '– not stated –' : v ? 'Yes' : 'No');
 const lengthFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 3 });
 
-function Light({ used, light }: { used: number; light: Light | null }) {
+function Light({ used, light, provisional = false }: { used: number; light: Light | null; provisional?: boolean }) {
   return (
-    <span className={`ls-light ls-light-${light ?? 'none'}`}>
+    <span className={`ls-light ls-light-${lightClass(light, provisional)}`}>
       {formatPct(used)}
       {light ? <strong> {LIGHT_WORDS[light]}</strong> : null}
     </span>
@@ -80,6 +90,10 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
   // whether or not a source is given: the sheet must never hide it.
   const pointExceeded = hasCapacity && (r.point_used as number) > 1;
   const printCapacity = hasCapacity && (pc.print || pointExceeded);
+  // Missing data: the totals and loads are understated, so they are marked and an OK or
+  // CHECK on the summary lights is shown neutral. The item rows keep their own lights.
+  const provisional = !r.data_ok;
+  const tag = provisional ? <td className="ls-provisional">{PROVISIONAL}</td> : null;
 
   // Fit to one page, like the workbook's "fit to 1 page" print setting.
   const content = useRef<HTMLDivElement>(null);
@@ -130,6 +144,7 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
         <header className="ls-title">
           <h1>FLOWN ARRAY LOAD SHEET</h1>
           <p>Static load-path analysis – single hang</p>
+          {provisional ? <p className="ls-provisional-note">{PROVISIONAL_NOTE}</p> : null}
         </header>
 
         <table className="ls-header">
@@ -249,7 +264,13 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
                 TOTAL STATIC WEIGHT
               </th>
               <td className="num">{formatKg(r.total_static)}</td>
-              <td colSpan={3} />
+              {provisional ? (
+                <td colSpan={3} className="ls-provisional">
+                  {PROVISIONAL}
+                </td>
+              ) : (
+                <td colSpan={3} />
+              )}
             </tr>
           </tbody>
         </table>
@@ -263,18 +284,21 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
                   Static load – UNFACTORED <span className="ls-sub">(figure for structural assessment / approval)</span>
                 </th>
                 <td className="num">{formatKg(r.static_load_point)}</td>
+                {tag}
               </tr>
               <tr>
                 <th>
                   Contingency – unlisted items <span className="ls-sub">{contingencyLabel.replace(/[()+]/g, '')}</span>
                 </th>
                 <td className="num">{formatKg(r.contingency_kg)}</td>
+                {tag}
               </tr>
               <tr className="ls-strong">
                 <th>
                   DESIGN LOAD AT POINT <span className="ls-sub">(rigging capacity check)</span>
                 </th>
                 <td className="num">{formatKg(r.design_load_point)}</td>
+                {tag}
               </tr>
             </tbody>
           </table>
@@ -283,7 +307,8 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
             {printCapacity ? (
               <>
                 Stated {formatSpecKg(pc.kg as number, 'each')} – used{' '}
-                <Light used={r.point_used as number} light={r.point_light} />.{'  '}
+                <Light used={r.point_used as number} light={r.point_light} provisional={provisional} />
+                {provisional && r.point_light !== 'over' ? <span className="ls-provisional"> {PROVISIONAL}</span> : null}.{'  '}
                 Source: {pc.source.trim() ? pc.source : 'NOT STATED'}
                 {pc.conditions.trim() ? `  Conditions: ${pc.conditions}` : ''}
                 {!pc.print ? ` ${POINT_PRINTED_BECAUSE_EXCEEDED}` : ''}
@@ -303,6 +328,7 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
         <section className="ls-capacity">
           <h2>
             CAPACITY SUMMARY <span className="ls-sub">(each component checked against the load it carries)</span>
+            {provisional ? <span className="ls-provisional"> – {PROVISIONAL}, data missing</span> : null}
           </h2>
           <table>
             <thead>
@@ -323,7 +349,7 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
                     <td>{g ? `${g.item ?? ''}${tieSuffix(g.ties)}` : NO_RATED_ITEM_IN_ZONE}</td>
                     <td className="num">{g ? formatSwl(g.swl_kg) : ''}</td>
                     <td className="num">{g ? formatKg(g.carried_design) : ''}</td>
-                    <td className="num">{g ? <Light used={g.used} light={g.light} /> : ''}</td>
+                    <td className="num">{g ? <Light used={g.used} light={g.light} provisional={provisional} /> : ''}</td>
                   </tr>
                 );
               })}
@@ -331,8 +357,13 @@ export function LoadSheet({ show, hang, result: r, contingencyLabel, footer, app
             <tbody>
               <tr className="ls-governing">
                 <th scope="row">GOVERNING COMPONENT</th>
-                <td colSpan={3}>{r.governing_label}</td>
-                <td className="num">{r.governing ? <Light used={r.governing.used} light={r.governing.light} /> : ''}</td>
+                <td colSpan={3}>
+                  {r.governing_label}
+                  {provisional && r.governing && r.governing.light !== 'over' ? (
+                    <span className="ls-provisional"> – {PROVISIONAL}</span>
+                  ) : null}
+                </td>
+                <td className="num">{r.governing ? <Light used={r.governing.used} light={r.governing.light} provisional={provisional} /> : ''}</td>
               </tr>
             </tbody>
           </table>

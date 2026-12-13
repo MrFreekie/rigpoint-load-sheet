@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { library } from '../library';
-import { contingencyToPercent, formatDate, formatDateTime, formatKg, formatPct, formatSpecKg, formatSwl, showFileName } from './format';
+import {
+  contingencyToPercent,
+  formatDate,
+  formatDateTime,
+  formatKg,
+  formatPct,
+  formatSpecKg,
+  formatSwl,
+  lightClass,
+  lightWord,
+  showFileName,
+} from './format';
 import { normalise, searchItems } from './item-search';
 
 describe('formatting', () => {
@@ -81,5 +92,25 @@ describe('item search', () => {
 
   it('returns nothing for nonsense', () => {
     expect(names('zzzz-not-an-item')).toEqual([]);
+  });
+});
+
+describe('provisional lights', () => {
+  it('marks OK and CHECK as provisional and shows them neutral', () => {
+    expect(lightWord('ok', true)).toBe('OK – PROVISIONAL');
+    expect(lightWord('check', true)).toBe('CHECK – PROVISIONAL');
+    expect(lightClass('ok', true)).toBe('provisional');
+    expect(lightClass('check', true)).toBe('provisional');
+  });
+
+  it('leaves OVER as it is: missing data only adds load', () => {
+    expect(lightWord('over', true)).toBe('OVER');
+    expect(lightClass('over', true)).toBe('over');
+  });
+
+  it('changes nothing when the data check is clear', () => {
+    expect(lightWord('ok')).toBe('OK');
+    expect(lightClass('check')).toBe('check');
+    expect(lightClass(null, true)).toBe('none');
   });
 });

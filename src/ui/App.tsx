@@ -790,7 +790,7 @@ export function App() {
           {/* The link's name starts with what it does and contains everything it shows. */}
           <span className="visually-hidden">Go to summary: </span>
           <span>{formatKg(result.total_static)}</span>
-          {result.governing ? <TrafficLight used={result.governing.used} light={result.governing.light} /> : <span>no rated items</span>}
+          {result.governing ? <TrafficLight used={result.governing.used} light={result.governing.light} provisional={!result.data_ok} /> : <span>no rated items</span>}
           {!result.data_ok ? <span className="mini-flag">⚠ data</span> : null}
           {dirty ? <span className="mini-unsaved">● unsaved</span> : null}
         </a>
