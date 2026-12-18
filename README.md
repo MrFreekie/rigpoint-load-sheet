@@ -2,7 +2,7 @@
 
 Work out the load on a flown loudspeaker hang and print a Load Sheet for it, on a laptop or a phone.
 
-**Open the app:** https://mrfreekie.github.io/rigpoint-load-sheet/
+**Open the app:** https://loadsheet.freekieaudio.uk/
 
 There is nothing to sign up for. Everything runs on your own device, and your show files never leave it unless you move them.
 
@@ -22,7 +22,7 @@ The **Theme** button switches between Auto (follows your device), Day and Night.
 
 ## Getting started
 
-1. Open https://mrfreekie.github.io/rigpoint-load-sheet/
+1. Open https://loadsheet.freekieaudio.uk/
 2. Press **Load example** to see a finished hang (the Ballroom main hang).
 3. Press **New** to start your own.
 4. Fill in the job and hang details, then add the items zone by zone, top-down.

@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-The development server runs at http://localhost:5173/rigpoint-load-sheet/.
+The development server runs at http://localhost:5173/.
 
 On Windows, if PowerShell refuses to run `npm`, use `npm.cmd` instead (for example `npm.cmd run dev`), or run the commands from Command Prompt.
 
@@ -37,7 +37,7 @@ npm run build
 npm run preview
 ```
 
-Then open http://localhost:4173/rigpoint-load-sheet/ in Chrome or Edge. Browsers allow installing from `localhost`.
+Then open http://localhost:4173/ in Chrome or Edge. Browsers allow installing from `localhost`.
 
 ## Commands
 
