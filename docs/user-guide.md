@@ -2,7 +2,7 @@
 
 RigPoint Load Sheet works out the load on one flown loudspeaker hang and prints a Load Sheet for it, ready to check and sign.
 
-Open it at **https://mrfreekie.github.io/rigpoint-load-sheet/**
+Open it at **https://loadsheet.freekieaudio.uk/**
 
 Everything happens on your own device. Nothing is sent anywhere, there is no account to make, and your show files stay where you save them.
 
@@ -305,7 +305,7 @@ You can install the app so it opens in its own window, like any other program, a
 
 ### On a Windows or Mac computer (Chrome or Edge)
 
-1. Open https://mrfreekie.github.io/rigpoint-load-sheet/
+1. Open https://loadsheet.freekieaudio.uk/
 2. Click the install icon at the right-hand end of the address bar (a small screen with a down arrow) and choose **Install**.
    - If you cannot see it in Chrome, open the ⋮ menu, then **Cast, save and share**, then **Install page as app**.
    - In Edge, open the ⋯ menu, then **Apps**, then **Install this site as an app**.

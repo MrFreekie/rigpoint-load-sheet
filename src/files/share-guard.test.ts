@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isShareFromOs } from './share-guard';
 
-const OWN = 'https://mrfreekie.github.io';
+const OWN = 'https://loadsheet.freekieaudio.uk';
 
 const req = (headers: Record<string, string> = {}, referrer = '') => ({
   referrer,
@@ -14,7 +14,7 @@ describe('isShareFromOs', () => {
     expect(isShareFromOs(req({ 'Sec-Fetch-Site': 'none' }), OWN)).toBe(true);
   });
   it('accepts our own origin (the automated test posts from the page)', () => {
-    expect(isShareFromOs(req({ Origin: OWN, 'Sec-Fetch-Site': 'same-origin' }, `${OWN}/rigpoint-load-sheet/`), OWN)).toBe(true);
+    expect(isShareFromOs(req({ Origin: OWN, 'Sec-Fetch-Site': 'same-origin' }, `${OWN}/`), OWN)).toBe(true);
     expect(isShareFromOs(req({}, 'about:client'), OWN)).toBe(true);
   });
   it('refuses a form posted from another site (what Chromium shows the service worker)', () => {

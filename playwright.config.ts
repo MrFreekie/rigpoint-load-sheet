@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
-/** Set E2E_BASE_URL to test a deployed site, e.g. https://mrfreekie.github.io/rigpoint-load-sheet/ */
+/** Set E2E_BASE_URL to test a deployed site, e.g. https://loadsheet.freekieaudio.uk/ */
 const LIVE = process.env.E2E_BASE_URL;
-const BASE = LIVE ?? `http://localhost:${PORT}/rigpoint-load-sheet/`;
+const BASE = LIVE ?? `http://localhost:${PORT}/`;
 
 export default defineConfig({
   testDir: 'e2e',

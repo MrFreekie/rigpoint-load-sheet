@@ -35,8 +35,8 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  // GitHub Pages serves the app from /<repo name>/.
-  base: '/rigpoint-load-sheet/',
+  // Served from the root of loadsheet.freekieaudio.uk (a GitHub Pages custom domain).
+  base: '/',
   plugins: [
     react(),
     contentSecurityPolicy(),
