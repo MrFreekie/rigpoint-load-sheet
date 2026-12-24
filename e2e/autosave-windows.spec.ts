@@ -1,14 +1,14 @@
 // Autosave with more than one window open, and when a phone hides the page.
 
 import { expect, test } from '@playwright/test';
-import { start } from './helpers';
+import { loadBallroom, start } from './helpers';
 
 const restoreHeading = /Restore unsaved changes/;
 
 test('a second window leaves the first window’s autosave alone, and it is offered once that window closes', async ({ context }) => {
   const a = await context.newPage();
   await start(a);
-  await a.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(a);
   await a.getByLabel('Venue').fill('Edited in window A');
   await a.waitForTimeout(1500); // autosave runs about 1 s after the last change
 
@@ -19,7 +19,7 @@ test('a second window leaves the first window’s autosave alone, and it is offe
   await expect(b.getByText(restoreHeading)).toHaveCount(0);
 
   // B edits and saves its own show; A's copy must survive.
-  await b.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(b);
   await b.getByLabel('Venue').fill('Edited in window B');
   await b.waitForTimeout(1500);
   await b.getByRole('button', { name: 'New' }).click();
@@ -36,7 +36,7 @@ test('a second window leaves the first window’s autosave alone, and it is offe
 test('hiding the page saves the autosave at once, without waiting for the usual pause', async ({ context }) => {
   const a = await context.newPage();
   await start(a);
-  await a.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(a);
   await a.getByLabel('Venue').fill('Typed just before switching apps');
   // What a phone does when the user switches to another app.
   await a.evaluate(() => {

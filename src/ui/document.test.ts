@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { clearAutosave, memoryStore, readAutosave, writeAutosave } from '../files/autosave';
 import { contentFingerprint } from '../files/show-io';
 import { libraryByName } from '../library';
 import { ShowFileSchema, type JobStatus, type ShowFile } from '../schema/show-file';
 import { docReducer, isDirty, newDoc, nextRevision, openedDoc, type DocAction, type Doc } from './document';
+import { ballroomShowFile } from '../testing/fixtures';
+
+const ballroomJson = ballroomShowFile();
 
 const file = (status: JobStatus = 'draft', revision = ''): ShowFile => {
   const f = ShowFileSchema.parse(structuredClone(ballroomJson));

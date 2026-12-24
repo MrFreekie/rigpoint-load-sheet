@@ -3,7 +3,7 @@
 // Confirmation boxes are answered by the stand-in, which also records the order of events.
 
 import { expect, test, type Page } from '@playwright/test';
-import { ballroom, start } from './helpers';
+import { ballroom, loadBallroom, start } from './helpers';
 
 interface FakeFs {
   files: Map<string, { name: string; text: string; lastModified: number }>;
@@ -104,7 +104,7 @@ const answers = (page: Page, ...a: boolean[]) => page.evaluate((x) => void (wind
 async function startFs(page: Page) {
   await installFakeFs(page);
   await start(page, { fsAccess: true });
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
 }
 
 test('Open picks the file first and only then asks about unsaved changes', async ({ page }) => {
@@ -214,7 +214,7 @@ test('Save As leaves a waiting restore offer for another show alone', async ({ p
   const offer = page.getByRole('heading', { name: 'Restore unsaved changes to The Ballroom – Main Hang Left?' });
   await expect(offer).toBeVisible();
 
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Edited example');
   await page.getByRole('button', { name: 'Save As' }).click();
   await expect(page.getByText(/Saved as/)).toBeVisible();

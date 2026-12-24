@@ -52,16 +52,6 @@ Everything is in kilograms.
 
 ## Your first Load Sheet
 
-The quickest way to learn it is to look at a finished example.
-
-1. Open the app and press **Load example**. This loads the Ballroom main hang.
-2. Scroll down through the zone cards and see how the rows are listed top-down.
-3. Look at the **Summary** panel. The governing component is the D8 LL hoist at 46.7%.
-4. Change **Hoist orientation** to **Body up**. The M-BAR now governs at 41.1%.
-5. Press **New** when you are done, to start your own show.
-
-To make your own:
-
 1. Press **New**.
 2. Fill in the **Job** panel (job name, venue, designer and so on).
 3. Fill in the **Hang** panel (the hang's name, its point, the hoist orientation).

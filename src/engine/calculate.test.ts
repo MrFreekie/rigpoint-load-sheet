@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { ShowFileSchema } from '../schema/show-file';
-import { round, scenarioHang, scenarios } from '../testing/fixtures';
+import { ballroomShowFile, round, scenarioHang, scenarios } from '../testing/fixtures';
 import { calculate, calculateSheet, lightFor } from './calculate';
 import { DATA_CHECK_MISSING, DATA_CHECK_MISSING_SHEET, DATA_CHECK_OK, NO_RATED_ITEMS, POINT_MESSAGES } from './messages';
 import { ZONES, type Hang, type Row, type Snapshot, type ZoneKey } from './types';
+
+const ballroomJson = ballroomShowFile();
 
 // ---------------------------------------------------------------------------
 // Scenarios from fixtures/scenarios.json (results from the recalculated workbook)

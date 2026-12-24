@@ -2,7 +2,7 @@
 // Service workers and the File System Access API are tested in Chromium.
 
 import { expect, test, type Page } from '@playwright/test';
-import { ballroom, governing, start } from './helpers';
+import { ballroom, governing, loadBallroom, start } from './helpers';
 
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'Chromium desktop features');
 
@@ -47,7 +47,7 @@ test('works with no network once loaded', async ({ page, context }) => {
   await controlledByServiceWorker(page);
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await expect(governing(page)).toContainText('46.7%');
   await page.getByRole('button', { name: 'Library', exact: true }).click();
   await expect(page.getByText(/Spec [\d.-]+ · \d+ items/)).toBeVisible();

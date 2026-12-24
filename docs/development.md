@@ -72,7 +72,7 @@ Then open http://localhost:4173/ in Chrome or Edge. Browsers allow installing fr
 | `src/testing/` | Test helpers: fixture loading and seeded random hangs |
 | `e2e/` | Playwright end-to-end tests |
 | `data/spec-library.json` | The equipment list |
-| `fixtures/` | Test scenarios with expected results, and the Ballroom sample show file |
+| `fixtures/` | Test scenarios with expected results. `src/testing/ballroom.ts` builds the Ballroom show file the tests use from scenario A |
 | `fixtures/spec-library.workbook.json` | The frozen library the scenarios and the Python reference use. Never edit it; it is not the live library |
 | `reference/` | The workbook (the specification) and the Python reference engine |
 
@@ -110,7 +110,3 @@ Once a release is live, users see the update banner the next time their app chec
 ## Changing the equipment list
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md). Every weight or rating change goes through a pull request and is reviewed by a second person, and `spec_version` must move forward.
-
-## Review personas
-
-`.claude/agents/` holds a panel of Claude Code review agents: sound techs from beginner to pro, riggers, a structural engineer, a mathematician, code reviewers and product people. Each reviews the app from one point of view and changes nothing. See [personas.md](personas.md) for who they are and which to use for each kind of change.

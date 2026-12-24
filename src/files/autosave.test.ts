@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { ShowFileSchema } from '../schema/show-file';
 import {
   clearAutosave,
@@ -17,6 +16,9 @@ import {
   type AutosaveRecord,
   type KeyValueStore,
 } from './autosave';
+import { ballroomShowFile } from '../testing/fixtures';
+
+const ballroomJson = ballroomShowFile();
 
 const show = ShowFileSchema.parse(structuredClone(ballroomJson));
 const record = (writtenAt: number, name = 'Show', extra: Partial<AutosaveRecord> = {}): Omit<AutosaveRecord, 'version'> => ({

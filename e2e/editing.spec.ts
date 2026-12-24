@@ -2,7 +2,7 @@
 // and the screen-reader and touch-target details of the summary bar and notices.
 
 import { expect, test, type Page } from '@playwright/test';
-import { ballroom, save, start } from './helpers';
+import { ballroom, loadBallroom, save, start } from './helpers';
 
 declare global {
   interface Window {
@@ -25,7 +25,7 @@ function answerDialogs(page: Page, accept: boolean) {
 
 test('an error in a number box is warned about before Print and Save', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.evaluate(() => {
     window.__printed = 0;
     window.print = () => void window.__printed++;
@@ -55,7 +55,7 @@ test('an error in a number box is warned about before Print and Save', async ({ 
 
 test('no warning without an error', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   const asked = answerDialogs(page, false);
   await page.evaluate(() => (window.print = () => undefined));
   await contingency(page).fill('7');
@@ -66,13 +66,13 @@ test('no warning without an error', async ({ page }) => {
 
 test('what was typed in a box with an error does not follow into another show', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   const original = await contingency(page).inputValue();
   await contingency(page).fill('150');
   await expect(page.getByText('Must be 100 or less')).toBeVisible();
 
   // Same value in the new show as the last valid value here: the box still has to reset.
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await expect(contingency(page)).toHaveValue(original);
   await expect(page.getByText('Must be 100 or less')).toHaveCount(0);
 
@@ -104,12 +104,12 @@ test('focus follows an added or deleted row', async ({ page }) => {
 test('the summary bar names its figures, announces only a change of state, and does not cover the footer', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
 
   const bar = page.getByRole('link', { name: /^Go to summary/ });
   await expect(bar).toBeVisible();
   // The name contains everything the bar shows (label in name), starting with what it does.
-  // The example has missing data, so its light is provisional.
+  // The Ballroom show has missing data, so its light is provisional.
   await expect(bar).toHaveAccessibleName(/^Go to summary: 444\.66 kg.*46\.7%.*OK – provisional/);
 
   // Only the hidden status line is a live region, and it changes with the light, not the percentage.

@@ -20,7 +20,7 @@ import { onLaunchFile } from '../files/launch';
 import { addRecent, listRecent, removeRecent, sameHandle, type RecentFile } from '../files/recent';
 import { takeSharedFile } from '../files/share-target';
 import { contentFingerprint, parseShowFile, serialiseShow, toShowFile } from '../files/show-io';
-import { exampleShow, library, libraryByName } from '../library';
+import { library, libraryByName } from '../library';
 import { printFooter } from '../print/footer';
 import { LoadSheet } from '../print/LoadSheet';
 import type { JobStatus, ShowFile } from '../schema/show-file';
@@ -273,7 +273,6 @@ export function App() {
     fileName: string | null,
     migratedFrom: string | null,
     fileHandle: FileSystemFileHandle | null = null,
-    compareLibrary = true,
     lastModified: number | null = null,
   ) => {
     dispatch({ type: 'open', show: file, fileName });
@@ -283,8 +282,8 @@ export function App() {
     if (fileHandle) rememberRecent(fileHandle);
     resetAutosave();
     setView('editor');
-    const c = compareLibrary ? compareWithLibrary(file, libraryByName, library.spec_version) : null;
-    setComparison(c?.anyDifferences ? c : null);
+    const c = compareWithLibrary(file, libraryByName, library.spec_version);
+    setComparison(c.anyDifferences ? c : null);
     const parts = [
       fileName ? `Opened ${fileName}.` : null,
       migratedFrom ? `It was upgraded from format ${migratedFrom}; save it to keep the upgrade.` : null,
@@ -299,7 +298,7 @@ export function App() {
       setFileError({ title: `Could not open ${fileName}`, message: r.message, details: r.details, unchanged: true });
       return;
     }
-    afterOpen(r.show, fileName, r.migratedFrom, fileHandle, true, lastModified);
+    afterOpen(r.show, fileName, r.migratedFrom, fileHandle, lastModified);
   };
 
   /**
@@ -386,13 +385,6 @@ export function App() {
     } catch (e) {
       setFileError({ title: `Could not open ${file.name}`, message: errorText(e, 'The file could not be read.'), details: [], unchanged: true });
     }
-  };
-
-  const onLoadExample = () => {
-    if (!confirmDiscard('Load the Ballroom example')) return;
-    // The example is a fixed sample saved with the workbook's library, so it opens exactly as
-    // saved, without listing later library changes.
-    afterOpen(exampleShow(), null, null, null, false);
   };
 
   /** The file text to write now, its default name, and the library version it records. */
@@ -632,9 +624,6 @@ export function App() {
           ) : null}
           <button type="button" className="button" onClick={onPrint}>
             Print
-          </button>
-          <button type="button" className="button" onClick={onLoadExample}>
-            Load example
           </button>
           <button
             type="button"

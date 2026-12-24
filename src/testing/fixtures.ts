@@ -5,6 +5,7 @@ import libraryJson from '../../data/spec-library.json';
 import workbookLibraryJson from '../../fixtures/spec-library.workbook.json';
 import scenariosJson from '../../fixtures/scenarios.json';
 import { ZONES, type Hang, type Row, type ZoneKey } from '../engine/types';
+import { buildBallroomShow } from './ballroom';
 import { SpecLibrarySchema, snapshotOf, type SpecItem, type SpecLibrary } from '../schema/spec-library';
 
 export const library: SpecLibrary = SpecLibrarySchema.parse(libraryJson);
@@ -95,4 +96,11 @@ export function scenarioHang(s: Scenario): Hang {
 /** Round as Python's round() does for the values compared here. */
 export function round(x: number, places: number): number {
   return Number(x.toFixed(places));
+}
+
+/** The Ballroom show file (scenario A saved as a show), as test data. A fresh copy each call. */
+export function ballroomShowFile() {
+  const a = scenarios.find((s) => s.id === 'A');
+  if (!a) throw new Error('Scenario A is missing from fixtures/scenarios.json');
+  return buildBallroomShow(a, workbookLibraryJson as Parameters<typeof buildBallroomShow>[1]);
 }
