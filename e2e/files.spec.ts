@@ -1,7 +1,7 @@
 // Phase 3: a show can be created, saved, closed, reopened and revised, in every browser.
 
 import { expect, test } from '@playwright/test';
-import { ballroom, governing, librarySpecVersion, openFile, pickItem, save, savedName, start } from './helpers';
+import { ballroom, governing, librarySpecVersion, loadBallroom, openFile, pickItem, save, savedName, start } from './helpers';
 
 test('create, save, close, reopen and revise a show', async ({ page }) => {
   test.slow(); // many steps; the emulated phone times out under a full parallel run
@@ -75,7 +75,7 @@ test('create, save, close, reopen and revise a show', async ({ page }) => {
 
 test('autosave offers to restore unsaved changes after the page is closed', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Autosave test');
   await expect(page.getByText('● Unsaved changes')).toBeVisible();
   await page.waitForTimeout(1500); // autosave runs about 1 s after the last change
@@ -128,7 +128,7 @@ test('compare on open lists library changes and changes nothing unless chosen', 
 
 test('a malformed file is rejected with a clear message and nothing changes', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   const bad = structuredClone(ballroom);
   (bad.job as Record<string, unknown>).contingency = '5%';
   await openFile(page, 'bad.loadsheet.json', JSON.stringify(bad));
@@ -142,9 +142,9 @@ test('a malformed file is rejected with a clear message and nothing changes', as
   await expect(page.getByRole('dialog')).toContainText('The file is not valid JSON, so it cannot be a show file.');
 });
 
-test('the Ballroom example matches the workbook: hoist 46.7%, body up M-BAR 41.1%', async ({ page }) => {
+test('the Ballroom show matches the workbook: hoist 46.7%, body up M-BAR 41.1%', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await expect(governing(page)).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80');
   await expect(governing(page)).toContainText('46.7%');
   await expect(page.locator('.total-static')).toContainText('444.66 kg');
@@ -155,7 +155,7 @@ test('the Ballroom example matches the workbook: hoist 46.7%, body up M-BAR 41.1
 
 test('a download is not certain, so its autosave copy is kept until the user moves on', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Download test');
   await save(page); // layer 1: the browser cannot say whether the file arrived
   await expect(page.getByText(/The browser cannot confirm the download finished, so a copy stays in autosave/)).toBeVisible();
@@ -182,7 +182,7 @@ test('a download is not certain, so its autosave copy is kept until the user mov
 test('Save and New leave a waiting restore offer for another show alone', async ({ page }) => {
   await start(page);
   // Show A is left unsaved (a crash, say) and autosaved.
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Unsaved show A');
   await page.waitForTimeout(1500);
   await page.reload();
@@ -192,7 +192,8 @@ test('Save and New leave a waiting restore offer for another show alone', async 
   // The offer is ignored: another show is opened, edited and saved.
   await openFile(page, 'b.loadsheet.json', JSON.stringify({ ...ballroom, job: { ...ballroom.job, name: 'Show B' } }));
   await expect(page.locator('.show-title')).toHaveText('Show B – Main Hang Left');
-  await page.keyboard.press('Escape'); // close the library-changes list, if shown
+  // The file was saved with the workbook's library, so the library-changes list always opens.
+  await page.getByRole('button', { name: 'Keep as saved' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Venue').fill('Edited B');
   const saved = await save(page);
@@ -214,7 +215,7 @@ test('Save and New leave a waiting restore offer for another show alone', async 
 test('an ignored restore offer does not stop the current show being autosaved; both can be recovered', async ({ page }) => {
   await start(page);
   // Show A is left unsaved and autosaved, then the app is reopened and the offer is ignored.
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Unsaved show A');
   await page.waitForTimeout(1500);
   await page.reload();
@@ -222,7 +223,8 @@ test('an ignored restore offer does not stop the current show being autosaved; b
 
   // Show B is opened and edited; wait past the autosave delay (about 1 s), then "crash".
   await openFile(page, 'b.loadsheet.json', JSON.stringify({ ...ballroom, job: { ...ballroom.job, name: 'Show B' } }));
-  await page.keyboard.press('Escape'); // close the library-changes list, if shown
+  // The file was saved with the workbook's library, so the library-changes list always opens.
+  await page.getByRole('button', { name: 'Keep as saved' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Venue').fill('Unsaved show B');
   await page.waitForTimeout(1500);
@@ -249,7 +251,7 @@ test('an ignored restore offer does not stop the current show being autosaved; b
 
 test('opening another show after a download clears the kept copy', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Download test');
   await save(page);
   await page.waitForTimeout(500);
@@ -263,7 +265,7 @@ test('opening another show after a download clears the kept copy', async ({ page
 
 test('Open asks about unsaved changes after the file is chosen, and a refusal leaves the show alone', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByLabel('Venue').fill('Edited venue');
   page.removeAllListeners('dialog');
   const asked: string[] = [];

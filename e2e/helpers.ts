@@ -1,12 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Download, type Page } from '@playwright/test';
+import { buildBallroomShow } from '../src/testing/ballroom';
 
-export const ballroom = JSON.parse(
-  readFileSync(new URL('../fixtures/ballroom.loadsheet.json', import.meta.url), 'utf8'),
-) as Record<string, unknown> & {
+const readJson = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as unknown;
+const scenarioA = (readJson('../fixtures/scenarios.json') as { scenarios: (Parameters<typeof buildBallroomShow>[0] & { id: string })[] }).scenarios.find(
+  (s) => s.id === 'A',
+)!;
+
+/** The Ballroom show file: test data built from scenario A, not a file in the repository. */
+export const ballroom = buildBallroomShow(
+  scenarioA,
+  readJson('../fixtures/spec-library.workbook.json') as Parameters<typeof buildBallroomShow>[1],
+) as unknown as Record<string, unknown> & {
   job: Record<string, unknown>;
   hangs: { zones: Record<string, { item: string | null; snapshot: Record<string, unknown> | null }[]> }[];
 };
+export const BALLROOM_FILE = 'The Ballroom - Main Hang Left.loadsheet.json';
 
 /** The bundled library's version, so tests do not need editing when the library changes. */
 export const librarySpecVersion = (
@@ -35,6 +44,16 @@ export async function start(page: Page, opts: { fsAccess?: boolean } = {}) {
 
 export async function openFile(page: Page, name: string, content: string) {
   await page.getByTestId('open-file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(content) });
+}
+
+/** Open the Ballroom show, as a user opening the file would. */
+export async function loadBallroom(page: Page) {
+  await openFile(page, BALLROOM_FILE, JSON.stringify(ballroom));
+  await expect(page.getByText(`Opened ${BALLROOM_FILE}.`)).toBeVisible();
+  // The show was saved with the workbook's library, so the app lists later library changes.
+  // Keep it as saved, so the tests check the workbook's figures.
+  await page.getByRole('button', { name: 'Keep as saved' }).click();
+  await expect(page.getByRole('button', { name: 'Keep as saved' })).toHaveCount(0);
 }
 
 export async function save(page: Page): Promise<{ download: Download; text: string; json: Record<string, unknown> & { job: Record<string, unknown> } }> {

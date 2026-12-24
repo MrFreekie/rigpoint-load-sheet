@@ -9,3 +9,8 @@ Thumbs.db
 ~$*.xlsx
 __pycache__/
 *.pyc
+
+# Claude Code instructions and agents stay on the owner's machine, not on GitHub.
+CLAUDE.md
+CLAUDE.local.md
+.claude/

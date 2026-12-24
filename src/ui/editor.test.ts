@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { calculate } from '../engine/calculate';
 import { ZONES } from '../engine/types';
-import { exampleShow, library, libraryByName } from '../library';
+import { library, libraryByName } from '../library';
 import { ShowFileSchema } from '../schema/show-file';
+import { ballroomShowFile } from '../testing/fixtures';
 import { editorReducer, fromShowFile, hasContent, newShow, type EditorAction, type EditorShow } from './editor';
 
+const ballroomShow = () => ShowFileSchema.parse(ballroomShowFile());
 const run = (show: EditorShow, ...actions: EditorAction[]) => actions.reduce(editorReducer, show);
 const item = (name: string) => {
   const i = libraryByName.get(name);
@@ -24,8 +26,8 @@ describe('newShow', () => {
 });
 
 describe('editorReducer', () => {
-  it('loads the example with a key on every row', () => {
-    const s = run(newShow('x'), { type: 'load', show: exampleShow() });
+  it('loads the Ballroom show with a key on every row', () => {
+    const s = run(newShow('x'), { type: 'load', show: ballroomShow() });
     const keys = ZONES.flatMap((z) => s.hangs[0]!.zones[z].map((r) => r.key));
     expect(keys).toHaveLength(16);
     expect(new Set(keys).size).toBe(16);
@@ -33,9 +35,9 @@ describe('editorReducer', () => {
   });
 
   it('round-trips through the show-file schema with keys stripped', () => {
-    const s = fromShowFile(exampleShow());
+    const s = fromShowFile(ballroomShow());
     const parsed = ShowFileSchema.parse(s);
-    expect(parsed).toEqual(exampleShow());
+    expect(parsed).toEqual(ballroomShow());
   });
 
   it('edits job, hang and point fields', () => {
@@ -78,12 +80,12 @@ describe('editorReducer', () => {
   });
 
   it('clears an item and its snapshot', () => {
-    const s = run(fromShowFile(exampleShow()), { type: 'row/item', zone: 'path1', index: 0, item: null });
+    const s = run(fromShowFile(ballroomShow()), { type: 'row/item', zone: 'path1', index: 0, item: null });
     expect(s.hangs[0]!.zones.path1[0]).toMatchObject({ item: null, snapshot: null, note: 'Rigging Frame' });
   });
 
   it('moves rows up and down, ignoring moves off either end', () => {
-    const s = fromShowFile(exampleShow());
+    const s = fromShowFile(ballroomShow());
     const names = (x: EditorShow) => x.hangs[0]!.zones.path1.map((r) => r.item);
     const down = run(s, { type: 'row/move', zone: 'path1', index: 0, delta: 1 });
     expect(names(down)).toEqual(['L-Acoustics M-BUMP', 'L-Acoustics M-BAR', 'L-Acoustics KARA II']);
@@ -94,7 +96,7 @@ describe('editorReducer', () => {
   });
 
   it('reordering changes the result: the M-BUMP above the M-BAR carries more', () => {
-    const s = fromShowFile(exampleShow());
+    const s = fromShowFile(ballroomShow());
     const swapped = run(s, { type: 'row/move', zone: 'path1', index: 0, delta: 1 });
     const before = calculate(s.hangs[0]!, 0.05).zone_governing.path1!;
     const after = calculate(swapped.hangs[0]!, 0.05).zone_governing.path1!;
@@ -103,13 +105,13 @@ describe('editorReducer', () => {
   });
 
   it('deletes a row', () => {
-    const s = run(fromShowFile(exampleShow()), { type: 'row/delete', zone: 'hoist', index: 2 });
+    const s = run(fromShowFile(ballroomShow()), { type: 'row/delete', zone: 'hoist', index: 2 });
     expect(s.hangs[0]!.zones.hoist.map((r) => r.note)).not.toContain('Hoist Chain Bag');
     expect(s.hangs[0]!.zones.hoist).toHaveLength(6);
   });
 
   it('does not mutate the previous state', () => {
-    const s = fromShowFile(exampleShow());
+    const s = fromShowFile(ballroomShow());
     const copy = structuredClone(s);
     run(
       s,
@@ -121,7 +123,7 @@ describe('editorReducer', () => {
   });
 
   it('new replaces everything', () => {
-    const s = run(fromShowFile(exampleShow()), { type: 'new', specVersion: '2026-10-21' });
+    const s = run(fromShowFile(ballroomShow()), { type: 'new', specVersion: '2026-10-21' });
     expect(hasContent(s)).toBe(false);
   });
 });

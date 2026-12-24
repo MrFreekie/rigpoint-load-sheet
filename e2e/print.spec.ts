@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ballroom, librarySpecVersion, openFile, start } from './helpers';
+import { ballroom, librarySpecVersion, loadBallroom, openFile, start } from './helpers';
 import { pagesWithWatermark, pdfPageCount, textOperationsPerPage } from './pdf';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'PDF printing is Chromium-only in Playwright');
@@ -51,7 +51,7 @@ test('page counting works (sanity check for the tests below)', async ({ page }) 
 
 test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) => {
   await start(page);
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   const pdf = await printToPdf(page, 'ballroom.pdf');
   expect(pdfPages(pdf)).toBe(1);
   expect(pagesWithWatermark(pdf)).toEqual([true]);
@@ -71,12 +71,12 @@ test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) =
   await expect(s).toContainText('Design load submitted for approval by the venue / structural engineer.');
   await expect(s).toContainText('Taken from the Spec library in this app'.replace('Taken', 'taken'));
   await expect(s.locator('.ls-watermark')).toHaveText('DRAFT');
-  // The example was made with one library version; when the app's library is newer, the
-  // footer names both, so the printout says which data produced it.
+  // The show was saved with one library version; when the app's library is newer, the
+  // footer names both, so the printout says which data produced it. It also names the file.
   const showSpec = String(ballroom.spec_version);
   const spec = showSpec === librarySpecVersion ? showSpec : `${showSpec} (app library ${librarySpecVersion})`;
   const footer = s.locator('.ls-footer');
-  await expect(footer).toContainText(`· Spec ${spec} · The Ballroom - Main Hang Left.loadsheet.json (not saved) · Printed `);
+  await expect(footer).toContainText(`· Spec ${spec} · The Ballroom - Main Hang Left.loadsheet.json · Printed `);
   await expect(footer).toHaveText(/^RigPoint Load Sheet app \d+\.\d+\.\d+ · Spec .+ · Printed \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   // Sheet Date is left blank for handwriting.
   await expect(s.locator('.ls-write-in')).toHaveText('');
@@ -199,7 +199,7 @@ for (const rowCount of [60, 90, 120]) {
 test('missing data marks the totals, point loads and summary lights PROVISIONAL, on screen and in print', async ({ page }) => {
   await start(page);
   // The Ballroom has a note-only row (Hoist Chain Bag), so its data check fails.
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   const summary = page.locator('#summary');
   await expect(summary.locator('dd .provisional-tag, .total-static .provisional-tag')).toHaveCount(4); // total, static, contingency, design
   await expect(summary.locator('.governing .light')).toHaveClass(/light-provisional/);

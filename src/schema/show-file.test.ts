@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { describePath, formatIssues } from './errors';
 import { ShowFileSchema } from './show-file';
+import { ballroomShowFile } from '../testing/fixtures';
+
+const ballroomJson = ballroomShowFile();
 
 const fixture = () => structuredClone(ballroomJson) as Record<string, unknown> & typeof ballroomJson;
 

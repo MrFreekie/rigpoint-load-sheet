@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { ballroom, openFile, start } from './helpers';
+import { ballroom, loadBallroom, openFile, start } from './helpers';
 
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'Chromium desktop');
 
@@ -66,7 +66,7 @@ test('no policy violation and no foreign request while loading, editing, printin
   });
 
   // Editing a row.
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await loadBallroom(page);
   await page.getByRole('textbox', { name: 'Contingency' }).fill('7');
   await expect(page.getByRole('textbox', { name: 'Contingency' })).toHaveValue('7');
   await openFile(page, 'x.loadsheet.json', JSON.stringify(ballroom));

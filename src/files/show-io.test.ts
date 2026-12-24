@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { calculate } from '../engine/calculate';
 import { fromShowFile } from '../ui/editor';
 import { contentFingerprint, isoWithOffset, MAX_FILE_BYTES, parseShowFile, serialiseShow, toShowFile } from './show-io';
+import { ballroomShowFile } from '../testing/fixtures';
+
+const ballroomJson = ballroomShowFile();
 
 const ballroomText = JSON.stringify(ballroomJson);
 const stamp = { appVersion: '0.1.0', specVersion: '2026-10-21', savedAt: new Date('2026-10-21T15:00:00Z') };

@@ -1,9 +1,11 @@
 // One test per show-file format version.
 
 import { describe, expect, it } from 'vitest';
-import ballroomJson from '../../fixtures/ballroom.loadsheet.json';
 import { SHOW_FORMAT } from '../schema/show-file';
 import { migrate, MigrationError, MIGRATIONS } from './migrations';
+import { ballroomShowFile } from '../testing/fixtures';
+
+const ballroomJson = ballroomShowFile();
 
 describe('migrations', () => {
   it('current format is loadsheet/1', () => {

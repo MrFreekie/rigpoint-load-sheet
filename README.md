@@ -23,10 +23,9 @@ The **Theme** button switches between Auto (follows your device), Day and Night.
 ## Getting started
 
 1. Open https://loadsheet.freekieaudio.uk/
-2. Press **Load example** to see a finished hang (the Ballroom main hang).
-3. Press **New** to start your own.
-4. Fill in the job and hang details, then add the items zone by zone, top-down.
-5. Press **Save** to keep the show as a file, and **Print** for the Load Sheet.
+2. Press **New** to start a show.
+3. Fill in the job and hang details, then add the items zone by zone, top-down.
+4. Press **Save** to keep the show as a file, and **Print** for the Load Sheet.
 
 The **[user guide](docs/user-guide.md)** explains each step, how to read the results, and what the warnings mean.
 
