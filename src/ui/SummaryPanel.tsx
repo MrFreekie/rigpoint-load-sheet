@@ -141,7 +141,7 @@ export function SummaryPanel({ hang, result: r, contingencyLabel, locked, dispat
               unit="kg"
               max={MAX_POINT_KG}
               value={pc.kg}
-              hint="Leave blank if the design load is being submitted for approval."
+              hint="Leave blank if the static load is being submitted for approval."
               onChange={(v) => dispatch({ type: 'point', field: 'kg', value: v })}
             />
             <TextField

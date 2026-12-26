@@ -68,7 +68,7 @@ test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) =
   await expect(s).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80');
   await expect(s.locator('.ls-governing')).toContainText('Lodestar D8 LL 1000 Kg 1 Fall 7.92 x 21.80 – PROVISIONAL46.7% OK');
   await expect(s).toContainText('⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? / QTY? / NO WEIGHT flags.');
-  await expect(s).toContainText('Design load submitted for approval by the venue / structural engineer.');
+  await expect(s).toContainText('Static load (unfactored) submitted for approval by the venue / structural engineer.');
   await expect(s).toContainText('Taken from the Spec library in this app'.replace('Taken', 'taken'));
   await expect(s.locator('.ls-watermark')).toHaveText('DRAFT');
   // The show was saved with one library version; when the app's library is newer, the
@@ -80,6 +80,14 @@ test('the Ballroom Load Sheet prints on exactly one A4 page', async ({ page }) =
   await expect(footer).toHaveText(/^RigPoint Load Sheet app \d+\.\d+\.\d+ · Spec .+ · Printed \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   // Sheet Date is left blank for handwriting.
   await expect(s.locator('.ls-write-in')).toHaveText('');
+});
+
+test('with no stated capacity the summary says the static load goes for approval', async ({ page }) => {
+  await start(page);
+  await loadBallroom(page);
+  const summary = page.locator('#summary');
+  await expect(summary).toContainText('No stated capacity – static load (unfactored) to be submitted for approval.');
+  await expect(summary).toContainText('Leave blank if the static load is being submitted for approval.');
 });
 
 test('a 30-row hang still prints on one page', async ({ page }) => {
@@ -257,7 +265,7 @@ test('an exceeded point capacity is printed even when "Print stated capacity" is
   await expect(s).toContainText('Stated 400 kg – used 116.7% OVER.');
   await expect(s).toContainText('(printed because the design load exceeds it)');
   await expect(s.locator('.ls-point .ls-red')).toHaveText('⚠ DESIGN LOAD EXCEEDS STATED POINT CAPACITY');
-  await expect(s).not.toContainText('Design load submitted for approval');
+  await expect(s).not.toContainText('submitted for approval');
 });
 
 test('a stated capacity that is not printed is not called "submitted for approval"', async ({ page }) => {
@@ -270,6 +278,6 @@ test('a stated capacity that is not printed is not called "submitted for approva
   await page.emulateMedia({ media: 'print' });
   const s = sheet(page);
   await expect(s).toContainText('A capacity has been stated but is not printed on this sheet.');
-  await expect(s).not.toContainText('Design load submitted for approval');
+  await expect(s).not.toContainText('submitted for approval');
   await expect(s).not.toContainText('1,234');
 });
