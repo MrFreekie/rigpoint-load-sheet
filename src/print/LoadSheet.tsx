@@ -40,7 +40,7 @@ const HOIST_STATEMENT = {
   body_down: 'Body down – hoist checked against its own weight, chain, bag and cables plus the hook load.',
   body_up: 'Body up – hoist checked against the hook load; its own weight, chain and cables hang on the top rigging.',
 };
-const POINT_FOR_APPROVAL = 'Design load submitted for approval by the venue / structural engineer.';
+const POINT_FOR_APPROVAL = 'Static load (unfactored) submitted for approval by the venue / structural engineer.';
 const POINT_NOT_PRINTED = 'A capacity has been stated but is not printed on this sheet.';
 const POINT_PRINTED_BECAUSE_EXCEEDED = '(printed because the design load exceeds it)';
 

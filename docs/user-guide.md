@@ -180,11 +180,11 @@ This table shows the hardest-working item in each zone, with its rating, carried
 ### Connection point
 
 - **Static load (UNFACTORED)** is the total weight with no contingency. This is the figure to give a structural engineer or the venue.
-- **Design load at point** is the static load plus contingency. It is used for checking the rigging.
+- **Design load at point** is the static load plus contingency. It is used for checking the rigging, and any stated point capacity. It is not the figure to give the venue.
 
 If the venue has given you a capacity for the point, enter it under **Stated point capacity**, with where the figure came from (**Source of figure**) and any conditions. The app then tells you one of:
 
-- No capacity entered: the design load goes to the venue or structural engineer for approval.
+- No capacity entered: the static load (unfactored) goes to the venue or structural engineer for approval.
 - A capacity with no source: a warning to say where the figure came from before relying on it.
 - The design load is more than the stated capacity: a warning.
 - Otherwise: the capacity is recorded, to be confirmed by the venue or structural engineer.

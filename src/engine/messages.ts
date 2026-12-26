@@ -1,4 +1,7 @@
 // Fixed text produced by the engine. Wording follows the workbook.
+//
+// Agreed change from the workbook: for_approval names the static load, not the design load.
+// The venue gets the unfactored figure; the design load is for the capacity checks.
 
 import type { PointStatus, WarningCode } from './types';
 
@@ -10,7 +13,7 @@ export const DATA_CHECK_MISSING_SHEET =
   '⚠ MISSING DATA – total understated. Resolve TBC / NOT FOUND / LEN? / QTY? / NO WEIGHT flags.';
 
 export const POINT_MESSAGES: Record<PointStatus, string> = {
-  for_approval: 'No stated capacity – design load to be submitted for approval.',
+  for_approval: 'No stated capacity – static load (unfactored) to be submitted for approval.',
   no_source: '⚠ CAPACITY STATED WITH NO SOURCE – attribute the figure before relying on it.',
   exceeded: '⚠ DESIGN LOAD EXCEEDS STATED POINT CAPACITY',
   recorded: 'Stated capacity recorded. To be confirmed by the venue / structural engineer.',
